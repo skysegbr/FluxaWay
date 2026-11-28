@@ -851,3 +851,84 @@ test("subtree: independent keyed list items keep their own state", async () => {
   assertEqual(renders.get(2), 2);
   assertEqual(renders.get(3), 1, "item 3 must not re-render");
 });
+
+// A component that receives `children` built by its parent (a layout, a shell)
+// re-renders with the props of the parent's last pass. Those vnodes are a
+// snapshot: if a child has since re-rendered itself, re-running the layout in
+// isolation would patch the child back to that old output — and since the
+// child's own state did not change, nothing ever brings it back.
+test("subtree: a layout's setState keeps children that updated themselves", async () => {
+  const mp = mountPoint();
+  let toggle;
+  let reload;
+
+  function Page() {
+    const [loading, setLoading] = useState(true);
+    reload = () => setLoading((v) => !v);
+    return h("p", { className: "page" }, loading ? "loading" : "ready");
+  }
+
+  function Shell({ children }) {
+    const [open, setOpen] = useState(false);
+    toggle = () => setOpen((v) => !v);
+    return h("div", null, h("span", { className: "menu" }, open ? "open" : "closed"), children);
+  }
+
+  function App() {
+    return h(Shell, null, h(Page));
+  }
+
+  render(App, mp);
+  await flush();
+  reload(); // the page finishes loading on its own
+  await flush();
+  assertEqual(mp.querySelector(".page").textContent, "ready");
+
+  toggle(); // the layout changes its own state
+  await flush();
+  assertEqual(mp.querySelector(".menu").textContent, "open");
+  assertEqual(
+    mp.querySelector(".page").textContent,
+    "ready",
+    "the layout must not patch its child back to the snapshot in its props",
+  );
+
+  // The child is still live: its next update still lands.
+  reload();
+  await flush();
+  assertEqual(mp.querySelector(".page").textContent, "loading");
+  toggle();
+  await flush();
+  assertEqual(mp.querySelector(".menu").textContent, "closed");
+  assertEqual(mp.querySelector(".page").textContent, "loading");
+});
+
+test("subtree: a layout whose children did not change keeps the targeted path", async () => {
+  const mp = mountPoint();
+  const renders = { app: 0, page: 0 };
+  let toggle;
+
+  function Page() {
+    renders.page += 1;
+    return h("p", null, "page");
+  }
+
+  function Shell({ children }) {
+    const [open, setOpen] = useState(false);
+    toggle = () => setOpen((v) => !v);
+    return h("div", null, h("span", { className: "menu" }, open ? "open" : "closed"), children);
+  }
+
+  function App() {
+    renders.app += 1;
+    return h(Shell, null, h(Page));
+  }
+
+  render(App, mp);
+  await flush();
+  toggle();
+  await flush();
+  assertEqual(mp.querySelector(".menu").textContent, "open");
+  assertEqual(renders.app, 1, "fresh children: no root pass needed");
+  assertEqual(renders.page, 1, "fresh children: the page does not re-run");
+});

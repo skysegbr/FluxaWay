@@ -32,6 +32,10 @@ const liveRoots = new Set();
 
 let currentRenderRoot = null;
 let currentHookOwner = null;
+// Counts render passes (full or targeted). Every component that runs — or is
+// memo-skipped — in a pass is stamped with it, which is how a targeted pass
+// tells its own fresh output from vnodes it merely received through props.
+let renderPass = 0;
 let nextComponentTypeId = 1;
 let nextIdCounter = 0;
 
@@ -874,6 +878,7 @@ function renderComponent(type, props) {
   }
 
   parentOwner.nextChildren.add(identity);
+  owner.renderPass = renderPass;
 
   // Refresh the targeted-re-render snapshot on every pass (props and the
   // provider environment may differ from the previous render). The context
@@ -939,6 +944,11 @@ function renderComponent(type, props) {
       tree && typeof tree === "object" && !Array.isArray(tree) && tree.type !== PORTAL
         ? tree
         : null;
+    // Tag the output with its producer, so a targeted re-render of whoever
+    // receives this vnode through props can tell whether it is still current.
+    if (owner.lastVNode) {
+      owner.lastVNode._owner = owner;
+    }
     return tree;
   } finally {
     currentHookOwner = previousOwner;
@@ -1213,6 +1223,7 @@ function hasDirtyAncestorInBatch(owner, batch) {
 }
 
 function fullRender(root, carriedEffects) {
+  renderPass += 1;
   prepareHookOwner(root);
   root.pendingEffects = carriedEffects || [];
   currentRenderRoot = root;
@@ -1277,6 +1288,8 @@ function targetedRender(root, owner, deferredEffects) {
   const previousOwner = currentHookOwner;
   const previousFrame = contextFrame;
 
+  renderPass += 1;
+  owner.renderPass = renderPass;
   prepareHookOwner(owner);
   root.pendingEffects = [];
   currentRenderRoot = root;
@@ -1334,12 +1347,46 @@ function targetedRender(root, owner, deferredEffects) {
     return false;
   }
 
+  if (holdsStaleOutput(newChildren[0])) {
+    // The output carries another component's vnode received through props
+    // (a layout's `children`) that the component has since replaced by
+    // re-rendering itself. Patching it in would put the old output back on
+    // screen — and with that component's state unchanged, nothing would ever
+    // bring the new one back. Only the parent that built the vnode can hand
+    // over a current one: same fallback, a root pass.
+    owner.dirty = true;
+    deferredEffects.push(...root.pendingEffects);
+    return false;
+  }
+
   const patched = patch(parentDom, oldVNode, newChildren[0]);
   containerArray[index] = patched;
   patched._containerArray = containerArray;
+  patched._owner = owner;
   owner.lastVNode = patched;
   deferredEffects.push(...root.pendingEffects);
   return true;
+}
+
+// True when `vnode` (a targeted pass's output) contains the output of a
+// component that did not run in this pass and is no longer that component's
+// latest render — i.e. a snapshot received through props that went stale.
+// Output of components that ran in this pass is fresh by definition.
+function holdsStaleOutput(vnode) {
+  const producer = vnode?._owner;
+  if (producer && producer.renderPass !== renderPass && producer.lastVNode !== vnode) {
+    return true;
+  }
+  const children = vnode?.props?.children;
+  if (!Array.isArray(children)) {
+    return false;
+  }
+  for (const child of children) {
+    if (child && typeof child === "object" && holdsStaleOutput(child)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function runEffects(root) {

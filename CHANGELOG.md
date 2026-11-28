@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **A layout's own `setState` put its children back to an old render.** A
+  component that receives `children` built by its parent (an app shell with a
+  menu toggle, a layout with a collapsible panel) re-renders on its own with
+  the props of the parent's last pass. Those child vnodes are a snapshot: when
+  a child had re-rendered itself since — data arrived, a spinner turned into a
+  list — the layout's targeted re-render patched the child back to that old
+  output. The child's state had not changed, so nothing re-rendered it again:
+  the screen stayed on the old output for good (found in an app whose page
+  went back to its first-load spinner every time the mobile menu opened). A
+  targeted re-render now checks its output for another component's vnode that
+  is no longer that component's latest render and, when it finds one, falls
+  back to a root pass — the same fallback it already takes for fragments and
+  portals. A layout whose children have not re-rendered keeps the targeted
+  path.
+
 ## [0.26.1] - 2026-11-11
 
 ### Fixed
