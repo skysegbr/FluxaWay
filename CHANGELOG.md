@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   back to a root pass — the same fallback it already takes for fragments and
   portals. A layout whose children have not re-rendered keeps the targeted
   path.
+- `scripts/validate_fluxaway.py` skips a local `.venv/`. The validator walks
+  the whole repository, and the JS/HTML bundles that the playwright pip package
+  ships failed gate 1.1 on any machine that keeps its environment inside the
+  repo (`.venv/` is gitignored; CI has none, so it never showed there).
 
 ## [0.26.1] - 2026-11-11
 
