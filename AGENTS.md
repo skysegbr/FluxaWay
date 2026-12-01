@@ -158,6 +158,16 @@ Releases are cut on a branch, never straight on `main`:
    browsers kept the old ones: jsDelivr caches the **Brotli** variant separately.
    `curl --compressed -H "Accept-Encoding: br"` sees what a browser sees; the
    tutorial project's `conferir_achados.py` without `--dist` is the full check.
+   Then check **every** `dist/*.min.*`, not only the changed ones, for a
+   `Minified by jsDelivr` banner. When jsDelivr fails to fetch a `.min` file it
+   serves and caches its own minification of the source, and a `.min.js` built
+   that way imports `./fluxaway.js`, not `./fluxaway.min.js`. Apps then load two
+   cores (see §6, one URL spelling per module). After 0.27.0 three such files
+   sat on `@main`, one of them unchanged since 0.26.3. Purging the file fixes
+   `@main`. A tag is immutable, so purging does not fix it there; after 0.27.0,
+   `@v0.27.0/dist/fluxaway-bootstrap.min.css` stayed that way. Send purges and
+   check requests **one at a time**: a burst of first fetches right after a
+   purge is the suspected trigger.
 7. Then move the docs: in `fluxaway-docs-site`, sync `--ref vX.Y.Z` and bump its
    own CDN pin (`site/content/css/guides.js`) — that pin left this repo with the app.
 
