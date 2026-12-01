@@ -631,7 +631,8 @@ export function BottomSheet({
 // ArrowRight, Enter or Space opens a submenu and focuses its first item;
 // ArrowLeft closes the current submenu and returns focus to its parent
 // item. Escape/Tab close the whole menu, same as Dropdown. A pointer click
-// on a parent item only toggles its submenu — hover already opens it.
+// on a parent item opens its submenu, or keeps open the one hover opened; a
+// second click closes it.
 
 function getMenuItemButtons(list) {
   if (!list) return [];
@@ -684,7 +685,7 @@ function MenuItemNode({ item, index, isOpen, menu, onLeafSelect, listRef, submen
             openAndFocusSubmenu();
             return;
           }
-          menu.openNow(isOpen ? null : key);
+          menu.clickParent(key);
         },
         onKeyDown: (event) => {
           const buttons = getMenuItemButtons(listRef.current);
@@ -740,6 +741,12 @@ function MenuList({ items, listRef, onLeafSelect, submenu = false, onCloseToPare
   const closeTimer = useRef(null);
   const mouseLocations = useRef([]);
   const lastAimLocation = useRef(null);
+  // Whether the open submenu was opened, or confirmed, by a pointer click. A
+  // mouse always hovers a parent before clicking it, and hover opens it at
+  // once, so a plain toggle would make every click close the submenu the user
+  // meant to open. A click keeps a hover-opened submenu open; only a click on
+  // one already opened by click closes it.
+  const openedByClick = useRef(false);
 
   const cancelHoverTimers = () => {
     if (switchTimer.current) {
@@ -755,8 +762,18 @@ function MenuList({ items, listRef, onLeafSelect, submenu = false, onCloseToPare
   const openNow = (key) => {
     cancelHoverTimers();
     lastAimLocation.current = null;
+    if (key !== openKeyRef.current) openedByClick.current = false;
     openKeyRef.current = key;
     setOpenKey(key);
+  };
+
+  const clickParent = (key) => {
+    if (openKeyRef.current === key && openedByClick.current) {
+      openNow(null);
+      return;
+    }
+    openNow(key);
+    openedByClick.current = true;
   };
 
   const trackMouse = (event) => {
@@ -842,7 +859,7 @@ function MenuList({ items, listRef, onLeafSelect, submenu = false, onCloseToPare
 
   useEffect(() => cancelHoverTimers, []);
 
-  const menu = { openNow, hoverOpen, hoverClose };
+  const menu = { openNow, hoverOpen, hoverClose, clickParent };
 
   return h(
     "ul",

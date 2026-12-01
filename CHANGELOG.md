@@ -5,6 +5,49 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.26.3] - 2026-12-01
+
+### Fixed
+- **`FullCodeEditor` jumped to the top whenever `value` changed from outside.**
+  The editor replaced its whole document on every new `value`, so an app whose
+  text is also edited elsewhere — a visual editor bound to the same text, a
+  formatter, an "insert" button — sent the cursor to line 1 and the scroll to
+  the top on each change (measured: line 150 / 2400px → 0 / 0). A new `value`
+  is now applied as its smallest edit: cursor, selection, scroll and undo
+  history survive, and the cursor moves with its text when lines are added
+  above it. A `"\r\n"` value equal to the buffer is no longer a change.
+- **`FullCodeEditor` called the first render's `onChange` forever.** The
+  handler was captured when CodeMirror was created, so a parent that passed a
+  new `onChange` (one that reads current state) kept getting the old one. It
+  now calls the latest.
+- **A mouse click on a `Menu` parent item closed the submenu it meant to
+  open.** Hover opens a parent's submenu at once, and a mouse always hovers an
+  item before it clicks it, so the click — which toggled — always closed the
+  list the user was about to pick from. A pointer click now opens the submenu,
+  or keeps open the one hover opened; a second click closes it. Keyboard
+  behavior and the hover-intent timers are unchanged.
+- **An `aria*` prop outside a fixed list of 18 had no reliable name.**
+  `renderToString` wrote `ariaPressed: "true"` as a non-existent
+  `ariaPressed="true"` attribute, so server HTML carried no `aria-pressed`
+  until hydration; the client set it only because the browser happened to
+  have an `ariaPressed` property, and setting the prop back to `undefined`
+  left `aria-pressed` on the element for good. Every `aria` + `Name` prop now
+  maps by rule to `aria-` + its lowercase name, on the client and on the
+  server: `ariaPressed`, `ariaChecked`, `ariaDisabled`, `ariaRoledescription`,
+  and both `ariaDescribedby` and `ariaDescribedBy`. The spec said three
+  different things about it (a table, "use the hyphenated key outside the
+  table", and "`aria*`→`aria-*`"); §8 now states the rule.
+
+### Added
+- `FullCodeEditor` `docKey`: the identity of the document. Changing it loads
+  `value` as a new document — cursor and scroll at the top, undo history
+  cleared — for an editor that opens another file.
+
+### Changed
+- `FullCodeEditor` no longer calls `onChange` for a `value` it was given; it
+  reports only edits made in the editor (typing, toolbar, snippets). The parent
+  already has that value, and the echo cost it an extra render per change.
+
 ## [0.26.2] - 2026-12-01
 
 ### Fixed

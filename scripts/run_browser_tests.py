@@ -310,6 +310,23 @@ def navbar_goes_behind_the_toggle_until_it_fits(page) -> None:
     page.wait_for_timeout(350)
 
 
+def menu_parent_click_after_hover_keeps_the_submenu(page) -> None:
+    parent = 'role=menuitem[name="Instruments"]'
+    child = page.locator('role=menuitem[name="Synth"]')
+    page.locator("#t-menu-trigger").scroll_into_view_if_needed()
+    page.click("#t-menu-trigger")
+    box = page.locator(parent).bounding_box()
+    page.mouse.move(box["x"] + 10, box["y"] + box["height"] / 2)
+    page.wait_for_timeout(150)
+    expect(child.is_visible(), "hovering the parent did not open its submenu")
+    slow_click(page, parent)
+    expect(child.is_visible(), "a click on the parent hover had opened closed its submenu")
+    slow_click(page, parent)
+    expect(not child.is_visible(), "a second click on the parent did not close its submenu")
+    slow_click(page, parent)
+    expect(child.is_visible(), "a click on a closed parent did not open its submenu")
+
+
 # (name, viewport, scenario). Each scenario gets a fresh page at its viewport.
 TRUSTED_INPUT_TESTS = (
     ("useForm (real mouse): a slow click on Submit lands while the focused field is invalid",
@@ -334,6 +351,8 @@ TRUSTED_INPUT_TESTS = (
      DESKTOP, navbar_menu_is_inline_and_focusable_on_desktop),
     ("Navbar (740-1100px, 7 links): the bar stays 60px and the links wait behind the toggle until they fit",
      DESKTOP, navbar_goes_behind_the_toggle_until_it_fits),
+    ("Menu (real mouse): a click on a parent that hover opened keeps its submenu; a second click closes it",
+     DESKTOP, menu_parent_click_after_hover_keeps_the_submenu),
 )
 
 
