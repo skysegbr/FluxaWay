@@ -499,3 +499,159 @@ test("FullCodeEditor: language select covers the default list and keeps unknown 
   const select2 = container2.querySelector(".nce-lang-select");
   assertEqual(select2.value, "brainfuck", "expected the unknown mode to stay selected");
 });
+
+// ── FullCodeEditor with CodeMirror loaded ────────────────────────────────────
+// These need the real editor, so they load the vendored CodeMirror once. They
+// run after the test above, which must see a page without it.
+
+let codeMirrorLoad = null;
+function loadCodeMirror() {
+  if (window.CodeMirror) return Promise.resolve();
+  codeMirrorLoad ??= Promise.all([
+    new Promise((resolve, reject) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = new URL("../assets/codemirror/codemirror.min.css", import.meta.url).href;
+      link.onload = resolve;
+      link.onerror = () => reject(new Error("could not load the CodeMirror stylesheet"));
+      document.head.appendChild(link);
+    }),
+    new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = new URL("../assets/codemirror/codemirror.min.js", import.meta.url).href;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("could not load CodeMirror"));
+      document.head.appendChild(script);
+    }),
+  ]);
+  return codeMirrorLoad;
+}
+
+const EDITOR_LINES = Array.from({ length: 200 }, (_, i) => `line ${i}`).join("\n");
+
+test("FullCodeEditor: a value changed from outside keeps cursor and scroll, and is not echoed to onChange", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  let setCode;
+  const reported = [];
+
+  function App() {
+    const [code, set] = useState(EDITOR_LINES);
+    setCode = set;
+    return h(FullCodeEditor, {
+      value: code,
+      onChange: (next) => { reported.push(next); set(next); },
+      language: "text/plain",
+      showToolbar: false,
+      showSnippets: false,
+      height: 200,
+    });
+  }
+  const container = mountPoint();
+  render(App, container);
+  await flush();
+
+  const cm = container.querySelector(".CodeMirror").CodeMirror;
+  cm.setCursor({ line: 150, ch: 3 });
+  cm.scrollTo(0, 2400);
+  const top = cm.getScrollInfo().top;
+  assert(top > 1000, `precondition: the editor scrolled down (top ${top})`);
+
+  // One line far above the cursor changes, the way a visual editor bound to
+  // the same text would change it.
+  setCode(cm.getValue().replace("line 0", "LINE 0"));
+  await flush();
+  assertEqual(cm.getLine(0), "LINE 0", "the new value reached the buffer");
+  assertEqual(cm.getCursor().line, 150, "cursor line kept");
+  assertEqual(cm.getCursor().ch, 3, "cursor column kept");
+  assert(Math.abs(cm.getScrollInfo().top - top) < 5, `scroll kept (${top} → ${cm.getScrollInfo().top})`);
+  assertEqual(reported.length, 0, "the value the editor was given is not reported back");
+
+  // A line inserted above the cursor moves the cursor with its text.
+  setCode("first\n" + cm.getValue());
+  await flush();
+  assertEqual(cm.getLine(151), "line 150", "precondition: the text moved down one line");
+  assertEqual(cm.getCursor().line, 151, "the cursor follows its line");
+
+  // Editing in the editor is still reported, and its undo stays separate from
+  // the external changes.
+  const external = cm.getValue();
+  cm.replaceRange("x", { line: 151, ch: 0 });
+  assertEqual(reported.length, 1, "an edit made in the editor is reported");
+  cm.undo();
+  assertEqual(cm.getValue(), external, "undo takes back the edit, not the external change");
+
+  // A "\r\n" value equal to the buffer is no change at all.
+  reported.length = 0;
+  const before = cm.getCursor().line;
+  setCode(external.replace(/\n/g, "\r\n"));
+  await flush();
+  assertEqual(cm.getCursor().line, before, "CRLF of the same text leaves the cursor alone");
+  assertEqual(reported.length, 0, "CRLF of the same text is not reported");
+});
+
+test("FullCodeEditor: onChange is the latest one passed, not the first render's", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  let setLabel;
+  const calls = [];
+
+  function App() {
+    const [label, set] = useState("first");
+    setLabel = set;
+    return h(FullCodeEditor, {
+      value: "",
+      onChange: () => calls.push(label),
+      language: "text/plain",
+      showToolbar: false,
+      showSnippets: false,
+    });
+  }
+  const container = mountPoint();
+  render(App, container);
+  await flush();
+
+  setLabel("second");
+  await flush();
+  container.querySelector(".CodeMirror").CodeMirror.replaceRange("a", { line: 0, ch: 0 });
+  assertEqual(calls.join(","), "second", "the handler from the latest render ran");
+});
+
+test("FullCodeEditor: a new docKey loads value as a new document", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  let open;
+  const reported = [];
+
+  function App() {
+    const [file, setFile] = useState({ name: "a.txt", text: EDITOR_LINES });
+    open = setFile;
+    return h(FullCodeEditor, {
+      value: file.text,
+      docKey: file.name,
+      onChange: (next) => reported.push(next),
+      language: "text/plain",
+      showToolbar: false,
+      showSnippets: false,
+      height: 200,
+    });
+  }
+  const container = mountPoint();
+  render(App, container);
+  await flush();
+
+  const cm = container.querySelector(".CodeMirror").CodeMirror;
+  cm.replaceRange("edited ", { line: 120, ch: 0 });
+  cm.setCursor({ line: 120, ch: 2 });
+  cm.scrollTo(0, 1800);
+  assert(cm.historySize().undo > 0, "precondition: the first file has undo history");
+  reported.length = 0;
+
+  open({ name: "b.txt", text: "other file\nsecond line" });
+  await flush();
+  assertEqual(cm.getValue(), "other file\nsecond line", "the new document is loaded");
+  assertEqual(cm.getCursor().line, 0, "the cursor starts at the top");
+  assert(cm.getScrollInfo().top < 5, "the scroll starts at the top");
+  assertEqual(cm.historySize().undo, 0, "undo cannot reach back into the other file");
+  assertEqual(reported.length, 0, "loading a document is not an edit");
+});

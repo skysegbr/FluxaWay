@@ -173,11 +173,41 @@ function getSnippetCode(key, allSnippets) {
   return null;
 }
 
+// Applies `text` to the editor as its smallest single edit: the common prefix
+// and suffix stay untouched, so the cursor, the selection, the scroll position
+// and the undo history survive an update that comes from outside the editor
+// (a visual editor bound to the same text, a formatter, an "insert" button).
+// The "+" origin lets CodeMirror merge a burst of them into one undo step.
+function applyExternalValue(cm, text) {
+  const current = cm.getValue();
+  if (current === text) return;
+  const max = Math.min(current.length, text.length);
+  let start = 0;
+  while (start < max && current.charCodeAt(start) === text.charCodeAt(start)) start++;
+  let end = 0;
+  while (
+    end < max - start &&
+    current.charCodeAt(current.length - 1 - end) === text.charCodeAt(text.length - 1 - end)
+  ) end++;
+  cm.replaceRange(
+    text.slice(start, text.length - end),
+    cm.posFromIndex(start),
+    cm.posFromIndex(current.length - end),
+    "+external",
+  );
+}
+
 // ── FullCodeEditor component ──────────────────────────────────────────────────
 //
 // Props:
-//   value            string       Current code value
-//   onChange         (string)→void
+//   value            string       Current code value. A new value is applied as
+//                    the smallest edit, so cursor, scroll and undo history
+//                    survive it; it does not call onChange back.
+//   onChange         (string)→void  Called for edits made in the editor
+//                    (typing, toolbar, snippets)
+//   docKey           any          Identity of the document. When it changes the
+//                    editor loads `value` as a new document: cursor and scroll
+//                    back to the top, undo history cleared (opening another file)
 //   language         string       CodeMirror mode name or MIME (see DEFAULT_LANGUAGES)
 //   onLanguageChange (lang)→void
 //   languages        [{value,label}]  Options for the toolbar language select
@@ -221,6 +251,7 @@ export const DEFAULT_LANGUAGES = [
 export function FullCodeEditor({
   value = "",
   onChange,
+  docKey,
   language = "python",
   onLanguageChange,
   languages = DEFAULT_LANGUAGES,
@@ -240,6 +271,12 @@ export function FullCodeEditor({
   languageRef.current = language;
   const onLintRef     = useRef(onLint);
   onLintRef.current   = onLint;
+  const onChangeRef   = useRef(onChange);
+  onChangeRef.current = onChange;
+  // True while the editor applies a `value` it was given, so that change is
+  // not reported back through onChange.
+  const applyingValueRef = useRef(false);
+  const docKeyRef     = useRef(docKey);
   const [fontSize,     setFontSize]     = useState(14);
   const [snippetOpen,  setSnippetOpen]  = useState(true);
   const [activeTab,    setActiveTab]    = useState(language);
@@ -338,7 +375,9 @@ export function FullCodeEditor({
 
     // Refresh after dialog open animation (200ms) to fix layout inside animated containers
     setTimeout(() => { cmRef.current?.refresh(); }, 220);
-    cm.on("change", () => onChange?.(cm.getValue()));
+    cm.on("change", () => {
+      if (!applyingValueRef.current) onChangeRef.current?.(cm.getValue());
+    });
     cm.on("inputRead", (editor, change) => {
       if (change.origin !== "+input" && change.origin !== "+delete") return;
       const cur = editor.getCursor(), line = editor.getLine(cur.line);
@@ -350,11 +389,29 @@ export function FullCodeEditor({
     return () => { cm.getWrapperElement().remove(); cmRef.current = null; };
   }, []);
 
-  // Sync external value changes (skip if equal to avoid cursor jump)
+  // Sync the `value` prop into the buffer. Same document: apply only what
+  // changed (cursor, scroll and undo history survive). New `docKey`: load it as
+  // a new document. CodeMirror stores lines joined by "\n", so a "\r\n" value
+  // is compared in that form, or every update would look like a change.
   useEffect(() => {
     const cm = cmRef.current;
-    if (cm && cm.getValue() !== value) cm.setValue(value ?? "");
-  }, [value]);
+    if (!cm) return;
+    const text = String(value ?? "").replace(/\r\n?/g, "\n");
+    const newDocument = !Object.is(docKeyRef.current, docKey);
+    docKeyRef.current = docKey;
+    if (!newDocument && cm.getValue() === text) return;
+    applyingValueRef.current = true;
+    try {
+      if (newDocument) {
+        cm.setValue(text);
+        cm.clearHistory();
+      } else {
+        cm.operation(() => applyExternalValue(cm, text));
+      }
+    } finally {
+      applyingValueRef.current = false;
+    }
+  }, [value, docKey]);
 
   // Sync language mode (and re-lint under the new language's rules)
   useEffect(() => {

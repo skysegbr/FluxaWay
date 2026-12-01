@@ -2706,7 +2706,8 @@ assets in `assets/codemirror/` (no CDN).
 
 | Prop | Description |
 |---|---|
-| `value`, `onChange` | Controlled source code |
+| `value`, `onChange` | Controlled source code. `onChange(code)` reports edits made in the editor (typing, toolbar, snippets) |
+| `docKey` | Identity of the document (e.g. the file name). A new `docKey` loads `value` as a new document |
 | `language`, `onLanguageChange` | Active language (`python`, `cython`, `go`, `rust`, `kotlin`, …) |
 | `snippets` | Snippet catalog — see `BOILERPLATES` in `fluxaway-editor-snippets.js` |
 | `onCheckSyntax` | Async `(code) => { ok, message }` — wired to the toolbar's "check" action |
@@ -2717,6 +2718,21 @@ import { FullCodeEditor } from "/dist/fluxaway-editor.js";
 import { BOILERPLATES } from "/dist/fluxaway-editor-snippets.js";
 
 h(FullCodeEditor, { value: code, onChange: setCode, language: "python", snippets: BOILERPLATES })
+```
+
+**How `value` syncs.** `value` may change from outside the editor many times a
+second: a visual editor bound to the same text, a formatter, an "insert" button.
+The editor applies a new `value` as its smallest edit, so the cursor, the
+selection, the scroll position and the undo history survive it; the cursor
+moves with its text when lines are added above it. That update is **not**
+reported back through `onChange` — the parent already has it. It is an undo
+step in the editor (a quick burst of them merges into one), so Ctrl+Z after a
+change made elsewhere takes that change back. To open a different document,
+change `docKey` together with `value`: the editor loads it as a new document,
+with the cursor and scroll at the top and an empty undo history.
+
+```js
+h(FullCodeEditor, { value: file.text, docKey: file.name, onChange: (text) => saveDraft(file.name, text) })
 ```
 
 ### `fluxaway-charts` — charts & dashboards

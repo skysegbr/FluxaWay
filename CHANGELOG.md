@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **`FullCodeEditor` jumped to the top whenever `value` changed from outside.**
+  The editor replaced its whole document on every new `value`, so an app whose
+  text is also edited elsewhere — a visual editor bound to the same text, a
+  formatter, an "insert" button — sent the cursor to line 1 and the scroll to
+  the top on each change (measured: line 150 / 2400px → 0 / 0). A new `value`
+  is now applied as its smallest edit: cursor, selection, scroll and undo
+  history survive, and the cursor moves with its text when lines are added
+  above it. A `"\r\n"` value equal to the buffer is no longer a change.
+- **`FullCodeEditor` called the first render's `onChange` forever.** The
+  handler was captured when CodeMirror was created, so a parent that passed a
+  new `onChange` (one that reads current state) kept getting the old one. It
+  now calls the latest.
+
+### Added
+- `FullCodeEditor` `docKey`: the identity of the document. Changing it loads
+  `value` as a new document — cursor and scroll at the top, undo history
+  cleared — for an editor that opens another file.
+
+### Changed
+- `FullCodeEditor` no longer calls `onChange` for a `value` it was given; it
+  reports only edits made in the editor (typing, toolbar, snippets). The parent
+  already has that value, and the echo cost it an extra render per change.
+
 ## [0.26.2] - 2026-12-01
 
 ### Fixed
