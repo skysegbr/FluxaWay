@@ -133,10 +133,6 @@ python3 scripts/benchmark_examples.py     # payload/timing vs docs/benchmarks
 The browser suite **must pass on all three engines**. A chromium-green /
 webkit-red result is a real bug, not flake — report the engine.
 
-Local env note: playwright lives under `python3` (3.12) here. If a script
-reports a missing playwright, you picked the wrong interpreter, not a
-missing gate.
-
 ---
 
 ## 5. Release process
