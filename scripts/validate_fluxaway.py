@@ -154,7 +154,9 @@ def find_files(root: Path, pattern: str) -> list[Path]:
     # "codemirror" holds vendored, minified third-party bundles. Their regex
     # literals (e.g. `/Trident\/(?:[7-9]|\d{2,})\../`) defeat the naive
     # bracket-balance lexer below, which has no notion of regex literals.
-    ignored = {".git", ".agents", ".codex", "codemirror"}
+    # ".venv" is the local, gitignored environment that holds playwright, whose
+    # pip package ships its own JS/HTML bundles — third-party, never ours.
+    ignored = {".git", ".agents", ".codex", "codemirror", ".venv"}
     files: list[Path] = []
 
     for path in root.rglob(pattern):
