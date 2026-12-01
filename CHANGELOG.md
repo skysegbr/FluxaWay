@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and non-linear scales mapped onto the track (a log 40 Hz–16 kHz frequency on
   a 0–1000 position) are shown and announced as text; before, the readout was
   the raw number and a screen reader announced the raw position.
+- `size: 'sm'` on `Button` (32px), `IconButton` (32×32) and `Chip` (28px): the
+  dense opt-in for toolbars, table actions and sequencer rows, still above the
+  WCAG 2.2 24px minimum. The default stays the 44px touch target (36px for a
+  Chip). Apps used to lower `min-height` through `className`.
+
+### Changed
+- **Several children of a `Button` or a `Chip` now sit side by side.** Both
+  were a one-column grid, so `h(Button, null, label, arrow)` put each child on
+  its own row: the icon above "Refresh" in `examples/components`, the arrow
+  under "Start an action" in `examples/mobile`. They now flow into columns,
+  centered and 8px apart (4px in a Chip). A single child renders exactly as
+  before, and so does a Button with `icon`. Both stay grid containers, so app
+  CSS that lays a Button out with `grid-template-columns` / `justify-items`
+  keeps working (`examples/complete-page` is pixel-identical). A layout that
+  relied on the stacking must now ask for it, e.g.
+  `style: { gridAutoFlow: 'row' }`.
 
 ## [0.26.3] - 2026-12-01
 

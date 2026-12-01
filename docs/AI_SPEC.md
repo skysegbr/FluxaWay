@@ -1435,6 +1435,7 @@ RangeSlider — as the example above does.
 // Button
 h(Button, {
   variant: 'outline',     // 'text' | 'contained' | 'tonal' | 'danger' | 'outline'
+  size: 'md',             // 'md' (default, 44px touch target) | 'sm' (32px, dense UIs)
   icon: 'close',          // optional leading icon; 'close' is built in, or pass a VNode/text icon
   accent: true,           // optional theme-colored leading border + icon emphasis
   effect: 'conductor',    // optional official interaction signature (nine choices below)
@@ -1442,6 +1443,18 @@ h(Button, {
   disabled: false,
   onClick: fn,
 }, 'Clear filters')
+
+// Several children sit side by side, centered, 8px apart — a name and a kind,
+// a label and an arrow — no wrapper needed:
+h(Button, { variant: 'text' }, h('b', null, 'Bass'), h('small', null, 'synth'))
+// A Button is a grid container that flows into columns, so app CSS may lay it
+// out as a grid: grid-template-columns: minmax(0, 1fr) auto + justify-items:
+// start gives a nav row whose label hugs the start and whose count the end.
+//
+// size: 'sm' is the opt-in for toolbars, table actions and sequencer rows —
+// 32px, still above the WCAG 2.2 24px minimum. Keep 44px wherever a finger is
+// the likely pointer. IconButton takes the same size (32×32); Chip has its own
+// sm (28px, 36px by default).
 
 // Button as a LINK — pass `href` and it renders <a class="m-button …"> instead of
 // <button>, identical to look at. Use it for every call-to-action that navigates
@@ -1486,6 +1499,7 @@ h(Button, {
 h(IconButton, {
   label: 'Close',         // aria-label (required)
   variant: 'tonal',       // same variants as Button
+  size: 'md',             // 'sm' → 32×32
   onClick: fn,
 }, '✕')
 
@@ -1498,6 +1512,7 @@ h(Badge, { className: 'm-badge-success' }, '3')
 // Chip — a static label, or a toggle/filter when it has onClick
 h(Chip, { active: form.dirty }, 'Modified')             // no onClick → <span>, not focusable
 h(Chip, { active: on, onClick: () => setOn(!on) }, 'Design')
+h(Chip, { size: 'sm', onClick: toggle }, 'Kick')          // dense: 28px tall (36px by default)
 // with onClick → <button type="button" aria-pressed="true|false">: focusable,
 // Enter/Space work, `disabled` is supported. This is the component for filter
 // chips — never put onClick on a Badge or a plain <span>. For a one-of-many

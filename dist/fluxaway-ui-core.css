@@ -604,9 +604,17 @@ select.m-field option:disabled {
 
 /* ── Button ────────────────────────────────────────────── */
 
+/* A grid that flows into columns: several children (a name and a kind, a
+ * label and an arrow) sit side by side instead of one row each, packed in the
+ * center; one child centers as before. It stays a grid on purpose — app CSS
+ * that lays a Button out with grid-template-columns / justify-items (a nav
+ * row with a trailing count) keeps working. */
 .m-button {
   display: inline-grid;
+  grid-auto-flow: column;
   place-items: center;
+  justify-content: center;
+  column-gap: var(--m-space-2);
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--m-space-4);
@@ -699,6 +707,15 @@ a.m-button[aria-disabled="true"] {
   align-items: center;
   justify-content: center;
   gap: var(--m-space-2);
+}
+
+/* 44px is the default touch target. `size: 'sm'` is the dense opt-in for
+ * toolbars, table actions and sequencer rows: 32px, still above the 24px
+ * minimum of WCAG 2.2 (2.5.8). */
+.m-button-sm {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 var(--m-space-3);
 }
 
 .m-button-icon-only {
@@ -1091,11 +1108,20 @@ a.m-button[aria-disabled="true"] {
   padding: 0;
 }
 
+.m-icon-button.m-button-sm {
+  width: 32px;
+  min-width: 32px;
+}
+
 /* ── Chip ──────────────────────────────────────────────── */
 
+/* Same grid-into-columns as .m-button: several children on one line. */
 .m-chip {
   display: inline-grid;
+  grid-auto-flow: column;
   place-items: center;
+  justify-content: center;
+  column-gap: var(--m-space-1);
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--m-border);
@@ -1108,6 +1134,11 @@ a.m-button[aria-disabled="true"] {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.m-chip-sm {
+  min-height: 28px;
+  padding: 0 var(--m-space-2);
 }
 
 /* A Chip with onClick renders as a <button>; without one it is a static <span>. */

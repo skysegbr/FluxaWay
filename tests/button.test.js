@@ -529,3 +529,84 @@ test("Button href: a disabled link drops its href, leaves the tab order and says
   assert(document.activeElement !== link, "a disabled link cannot take focus");
   assertEqual(getComputedStyle(link).pointerEvents, "none");
 });
+
+test("Button: several children sit on one line; a single child stays centered", async () => {
+  const container = mountPoint();
+  render(
+    () =>
+      h(
+        "div",
+        null,
+        h(Button, { id: "two-parts", variant: "outline" }, h("b", { id: "two-a" }, "Bass"), h("small", { id: "two-b" }, "synth")),
+        h(Button, { id: "one-part", variant: "outline", style: { width: "200px" } }, h("span", { id: "one-a" }, "Save")),
+      ),
+    container,
+  );
+  await flush();
+
+  const a = container.querySelector("#two-a").getBoundingClientRect();
+  const b = container.querySelector("#two-b").getBoundingClientRect();
+  assert(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 2, `children share a line (centers ${a.top + a.height / 2} / ${b.top + b.height / 2})`);
+  assert(b.left >= a.right, "the second child follows the first");
+
+  const button = container.querySelector("#one-part").getBoundingClientRect();
+  const label = container.querySelector("#one-a").getBoundingClientRect();
+  const offset = label.left - button.left - (button.right - label.right);
+  assert(Math.abs(offset) < 2, `a single child is centered (off by ${offset}px)`);
+});
+
+// Apps lay a Button out as a grid (examples/complete-page: a nav row whose
+// label hugs the start and whose count hugs the end). The Button stays a grid
+// so that CSS keeps working; a switch to flex would center both silently.
+test("Button: app CSS that lays it out with grid-template-columns / justify-items keeps working", async () => {
+  const container = mountPoint();
+  render(
+    () =>
+      h(
+        Button,
+        { id: "nav-row", variant: "tonal", style: { width: "240px", gridTemplateColumns: "minmax(0, 1fr) auto", justifyItems: "start" } },
+        h("span", { id: "nav-label" }, "Projects"),
+        h("span", { id: "nav-count" }, "4"),
+      ),
+    container,
+  );
+  await flush();
+
+  const button = container.querySelector("#nav-row");
+  const padding = parseFloat(getComputedStyle(button).paddingLeft);
+  const row = button.getBoundingClientRect();
+  const label = container.querySelector("#nav-label").getBoundingClientRect();
+  const count = container.querySelector("#nav-count").getBoundingClientRect();
+  assertEqual(getComputedStyle(button).display, "inline-grid", "a Button is a grid container");
+  assert(Math.abs(label.left - (row.left + padding + 1)) < 2, `the label hugs the start (${label.left - row.left}px in)`);
+  assert(count.left > row.left + row.width / 2, "the count sits in the trailing column");
+});
+
+test("Button, IconButton, Chip: size 'sm' is the dense opt-in; the default keeps the touch target", async () => {
+  const { Chip } = await import("../dist/fluxaway-components-core.js");
+  const container = mountPoint();
+  render(
+    () =>
+      h(
+        "div",
+        null,
+        h(Button, { id: "sz-md" }, "Play"),
+        h(Button, { id: "sz-sm", size: "sm" }, "Play"),
+        h(IconButton, { id: "sz-icon-md", label: "Mute", icon: "close" }),
+        h(IconButton, { id: "sz-icon-sm", label: "Mute", icon: "close", size: "sm" }),
+        h(Chip, { id: "sz-chip-md", onClick() {} }, "Kick"),
+        h(Chip, { id: "sz-chip-sm", size: "sm", onClick() {} }, "Kick"),
+      ),
+    container,
+  );
+  await flush();
+
+  const box = (id) => container.querySelector(`#${id}`).getBoundingClientRect();
+  assertEqual(Math.round(box("sz-md").height), 44, "Button default");
+  assertEqual(Math.round(box("sz-sm").height), 32, "Button sm");
+  assertEqual(Math.round(box("sz-icon-md").width), 44, "IconButton default width");
+  assertEqual(Math.round(box("sz-icon-sm").width), 32, "IconButton sm width");
+  assertEqual(Math.round(box("sz-icon-sm").height), 32, "IconButton sm height");
+  assertEqual(Math.round(box("sz-chip-md").height), 36, "Chip default");
+  assertEqual(Math.round(box("sz-chip-sm").height), 28, "Chip sm");
+});

@@ -1078,10 +1078,10 @@ version of FluxaWay.
 | `AvatarGroup` | `avatars`, `max`, `size` — overlapping stack, extras collapse into a `+N` counter |
 | `Badge` | — (status variants via `className`: `m-badge-success` · `m-badge-warning` · `m-badge-danger`) |
 | `Breadcrumb` | `items` (`{ label, href?, onClick?, icon? }`), `separator` — last item gets `aria-current="page"` |
-| `Button` | `variant` (text · contained · tonal · outline · danger), `effect` (reflection · edge · split · aperture · charge · corners · pulse · phase · conductor), `icon`, `accent`, `type`, `disabled` — effects are official token-driven interaction signatures; Metallic gives conductor an exact recipe per finish; icon-only usage requires `ariaLabel`/`ariaLabelledby` |
+| `Button` | `variant` (text · contained · tonal · outline · danger), `size` (md 44px · sm 32px), `effect` (reflection · edge · split · aperture · charge · corners · pulse · phase · conductor), `icon`, `accent`, `type`, `disabled` — effects are official token-driven interaction signatures; Metallic gives conductor an exact recipe per finish; icon-only usage requires `ariaLabel`/`ariaLabelledby` |
 | `Card` | `padded` — combine with `m-card-media`/`-zoom`, `m-card-reveal`, `m-card-float`, `m-card-glow` (+ `-amber`/`-violet`/`-emerald`), `m-card-expand-group`/`-expand`, or `m-card-pricing` for the CSS-only card variants (see `docs/AI_SPEC.md` §9) |
 | `Checkbox` | `id`, `label`, `checked`, `onChange` |
-| `Chip` | `active` |
+| `Chip` | `active`, `size` (md 36px · sm 28px) |
 | `CodeEditor` | `value`, `onChange`, `mode`, `theme` — lightweight CodeMirror wrapper (see also `FullCodeEditor`) |
 | `Collapse` | `title`, `defaultOpen`/`open`, `onToggle`, `actions`, `badge` |
 | `Combobox` | `id`, `label`, `options`, `value`, `onChange`, `searchPlaceholder` |
@@ -1096,7 +1096,7 @@ version of FluxaWay.
 | `EmptyState` | `title`, `description`, `action` |
 | `FileDropZone` | `onFiles`, `accept`, `multiple`, `progress`, `label`, `hint` |
 | `FormField` | `id`, `label`, `help`, `error` — without `id`, a single input/select/textarea/button child is wired to the label, help and error automatically |
-| `IconButton` | `label`, `variant` |
+| `IconButton` | `label`, `variant`, `size` (md 44×44 · sm 32×32) |
 | `Menu` | `trigger`, `items` (`{ key, label, onClick, danger, divider, children }`) — like `Dropdown`, but any item can nest a `children` array to open a flyout submenu at any depth |
 | `Navbar` | `brand`, `items`, `actions`, `defaultOpen`/`open`, `onToggle` — collapses into a hamburger menu below 768px, and above it for as long as the links do not fit on one line (the bar measures itself and never wraps) |
 | `NumberInput` | `id`, `label`, `min`/`max`/`step`, `value` (number \| `null`), `onChange` — numeric field with −/+ steppers; clamps and rounds to the step precision (typed values are clamped on blur) |
