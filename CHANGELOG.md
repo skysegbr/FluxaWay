@@ -17,6 +17,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   dense opt-in for toolbars, table actions and sequencer rows, still above the
   WCAG 2.2 24px minimum. The default stays the 44px touch target (36px for a
   Chip). Apps used to lower `min-height` through `className`.
+- `FullCodeEditor` `onReady(cm)`: the CodeMirror 5 instance once it exists,
+  and `null` on unmount — for line marks, jumping to a line, re-highlighting.
+  Apps dug it out of the DOM (`.CodeMirror` → `.CodeMirror`) and waited a
+  frame for it to exist. It is CodeMirror's API, documented as an escape hatch.
+- `FullCodeEditor` `height` is now reactive and accepts a CSS length;
+  `height: "100%"` makes the editor fill its parent, toolbar included, and
+  follows the parent's resizes. It used to be read once, in pixels, so an
+  editor in a resizable panel needed its own `ResizeObserver` + `setSize`.
+- `FullCodeEditor` `labels` and the exported `DEFAULT_EDITOR_LABELS`: every
+  text the editor writes — toolbar titles, the clear confirmation, the
+  check-syntax messages, the snippet search — merged key by key over the
+  English defaults. They were hard-coded, against the rule that built-in text
+  is replaceable; apps turned the toolbar off instead. The diagnostics bar's
+  "×" also gets an accessible name (`dismiss`). `tests/labels.test.js` now
+  covers the editor.
+- `FullCodeEditor` `theme`: `"dark"` (default, unchanged — pixel-identical),
+  `"light"`, or `"auto"`, which follows `<html data-theme>` and the system
+  preference live. The editor was always a dark block, even on a light page;
+  its colors are now `--nce-*` variables with a light set, and the light mode
+  uses CodeMirror's built-in `default` theme.
 
 ### Changed
 - **Several children of a `Button` or a `Chip` now sit side by side.** Both

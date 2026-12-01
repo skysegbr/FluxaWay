@@ -1403,6 +1403,7 @@ otherwise a screen reader announces English in the middle of your page.
 | CommandPalette | `ariaLabel`, `placeholder`, `emptyLabel` |
 | AvatarGroup | `moreLabel` — a function: `(count) => 'mais ' + count` |
 | SpeedDial / Breadcrumb, TreeView, ContextMenu | `label` / `ariaLabel` |
+| FullCodeEditor (§10) | `labels` — one object for its ~20 texts, merged key by key over the exported `DEFAULT_EDITOR_LABELS` (`{ undo: 'Desfazer', clearConfirm: 'Limpar o editor?' }`) |
 
 ```js
 // A Brazilian Portuguese contact form
@@ -2737,7 +2738,11 @@ assets in `assets/codemirror/` (no CDN).
 | `language`, `onLanguageChange` | Active language (`python`, `cython`, `go`, `rust`, `kotlin`, …) |
 | `snippets` | Snippet catalog — see `BOILERPLATES` in `fluxaway-editor-snippets.js` |
 | `onCheckSyntax` | Async `(code) => { ok, message }` — wired to the toolbar's "check" action |
-| `showToolbar`, `showSnippets`, `height` | Layout toggles |
+| `showToolbar`, `showSnippets` | Layout toggles |
+| `height` | Editor area height: px (default 320) or a CSS length (`"60vh"`). `"100%"` makes the whole editor fill its parent, which must have a height. Changes apply live |
+| `onReady(cm)` | Receives the CodeMirror 5 instance once it exists, and `null` on unmount |
+| `theme` | `"dark"` (default — the look it always had), `"light"`, or `"auto"`: follows `<html data-theme>`, else the system preference, live |
+| `labels` | Every text the editor writes (toolbar titles, the clear confirmation, the check-syntax messages, the snippet search), merged key by key over `DEFAULT_EDITOR_LABELS` |
 
 ```js
 import { FullCodeEditor } from "/dist/fluxaway-editor.js";
@@ -2759,6 +2764,48 @@ with the cursor and scroll at the top and an empty undo history.
 
 ```js
 h(FullCodeEditor, { value: file.text, docKey: file.name, onChange: (text) => saveDraft(file.name, text) })
+```
+
+**Theme and language.** A page with a ThemeToggle passes `theme: "auto"`: the
+editor switches with the page — chrome and syntax colors (CodeMirror's
+`default` theme in light, `material-darker` in dark; load
+`assets/codemirror/theme/material-darker.min.css` for the dark one). Without
+`theme` it stays dark, as it always was. On a page in another language pass
+`labels`; any key left out stays English.
+
+```js
+import { FullCodeEditor, DEFAULT_EDITOR_LABELS } from "/dist/fluxaway-editor.js";
+
+h(FullCodeEditor, {
+  value: code, onChange: setCode, language: "python", theme: "auto",
+  labels: { undo: "Desfazer", redo: "Refazer", clear: "Limpar", clearConfirm: "Limpar o editor?",
+            searchSnippets: "Buscar trecho…", noSnippets: "Nada encontrado." },
+})
+```
+
+**Beyond text: `onReady`.** Marking error lines, jumping to a line from an
+error list or re-highlighting after a custom mode's data changed need the
+editor itself. `onReady(cm)` hands over the **CodeMirror 5 instance** — never
+dig it out of the DOM (`.CodeMirror` → `.CodeMirror`), and never wait a frame
+for it. This is an escape hatch tied to the vendored CodeMirror 5
+(`assets/codemirror/`): its API is CodeMirror's, not FluxaWay's, so a future
+change of editor engine would break it. Keep the instance in a ref, not state.
+
+```js
+const cmRef = useRef(null);
+useEffect(() => {
+  const cm = cmRef.current;
+  if (!cm) return;
+  for (const { line } of errors) cm.addLineClass(line - 1, "background", "app-error-line");
+  return () => { for (const { line } of errors) cm.removeLineClass(line - 1, "background", "app-error-line"); };
+}, [errors]);
+
+h("section", { className: "app-code-panel" },                   // a flex/grid cell with a height
+  h(FullCodeEditor, {
+    value: song, onChange: setSong, language: "text/plain",
+    height: "100%",                                              // fill the panel, follow its resizes
+    onReady: (cm) => { cmRef.current = cm; },
+  }))
 ```
 
 ### `fluxaway-charts` — charts & dashboards

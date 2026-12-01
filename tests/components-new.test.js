@@ -507,15 +507,18 @@ test("FullCodeEditor: language select covers the default list and keeps unknown 
 let codeMirrorLoad = null;
 function loadCodeMirror() {
   if (window.CodeMirror) return Promise.resolve();
-  codeMirrorLoad ??= Promise.all([
+  const stylesheet = (path) =>
     new Promise((resolve, reject) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = new URL("../assets/codemirror/codemirror.min.css", import.meta.url).href;
+      link.href = new URL(path, import.meta.url).href;
       link.onload = resolve;
-      link.onerror = () => reject(new Error("could not load the CodeMirror stylesheet"));
+      link.onerror = () => reject(new Error(`could not load ${path}`));
       document.head.appendChild(link);
-    }),
+    });
+  codeMirrorLoad ??= Promise.all([
+    stylesheet("../assets/codemirror/codemirror.min.css"),
+    stylesheet("../dist/fluxaway-editor.css"),
     new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = new URL("../assets/codemirror/codemirror.min.js", import.meta.url).href;
@@ -654,4 +657,155 @@ test("FullCodeEditor: a new docKey loads value as a new document", async () => {
   assert(cm.getScrollInfo().top < 5, "the scroll starts at the top");
   assertEqual(cm.historySize().undo, 0, "undo cannot reach back into the other file");
   assertEqual(reported.length, 0, "loading a document is not an edit");
+});
+
+test("FullCodeEditor: onReady hands over the CodeMirror instance, and null on unmount", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  const ready = [];
+
+  const container = mountPoint();
+  render(
+    () => h(FullCodeEditor, { value: "a\nb\nc", language: "text/plain", showToolbar: false, showSnippets: false, onReady: (cm) => ready.push(cm) }),
+    container,
+  );
+  await flush();
+
+  assertEqual(ready.length, 1, "called once when the instance exists");
+  const cm = ready[0];
+  assertEqual(cm, container.querySelector(".CodeMirror").CodeMirror, "the editor's own instance");
+  cm.addLineClass(1, "background", "error-line");
+  assert(container.querySelector(".CodeMirror .error-line"), "the instance drives the editor (an error line)");
+
+  unmount(container);
+  assertEqual(ready.length, 2, "called again on unmount");
+  assertEqual(ready[1], null, "with null");
+});
+
+test("FullCodeEditor: height follows the prop, and \"100%\" fills a parent that resizes", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  let setHeight;
+  let setPanel;
+
+  function App() {
+    const [height, set] = useState(200);
+    const [panel, setP] = useState(400);
+    setHeight = set;
+    setPanel = setP;
+    return h("div", null,
+      h("div", { id: "fixed-editor" }, h(FullCodeEditor, { value: "x", language: "text/plain", showSnippets: false, height })),
+      h("div", { id: "panel", style: { height: `${panel}px` } },
+        h(FullCodeEditor, { value: "y", language: "text/plain", showSnippets: false, height: "100%" })),
+    );
+  }
+  const container = mountPoint();
+  render(App, container);
+  await flush();
+
+  const fixed = container.querySelector("#fixed-editor .CodeMirror");
+  assertEqual(fixed.offsetHeight, 200, "the initial height");
+  setHeight(300);
+  await flush();
+  assertEqual(fixed.offsetHeight, 300, "a new height applies without remounting");
+
+  const panel = container.querySelector("#panel");
+  const wrap = panel.querySelector(".nce-wrap");
+  const area = panel.querySelector(".nce-editor-area");
+  const filled = panel.querySelector(".CodeMirror");
+  assertEqual(wrap.offsetHeight, 400, "the editor takes the panel's height");
+  assert(panel.querySelector(".nce-toolbar").offsetHeight > 0, "precondition: a toolbar shares the height");
+  assertEqual(filled.offsetHeight, area.clientHeight, "CodeMirror fills what the toolbar leaves");
+
+  setPanel(520);
+  await flush();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assertEqual(wrap.offsetHeight, 520, "follows the panel");
+  assertEqual(filled.offsetHeight, area.clientHeight, "CodeMirror still fills it");
+});
+
+test("FullCodeEditor: labels reach the dynamic texts (check syntax, clear confirm, dismiss)", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  let finish;
+  const labels = { checking: "Verificando…", noErrors: "Nenhum erro.", dismiss: "Fechar aviso", clearConfirm: "Limpar o editor?" };
+
+  const container = mountPoint();
+  render(
+    () => h(FullCodeEditor, {
+      value: "print(1)", language: "text/plain", showSnippets: false, labels,
+      onCheckSyntax: () => new Promise((resolve) => { finish = resolve; }),
+    }),
+    container,
+  );
+  await flush();
+
+  container.querySelector(".nce-btn[title='Check syntax']").click();
+  await flush();
+  assert(container.textContent.includes("Verificando…"), "the pending text");
+  finish({ ok: true });
+  await flush();
+  await flush();
+  assert(container.textContent.includes("Nenhum erro."), "the result text");
+  assertEqual(container.querySelector(".nce-diag-close").getAttribute("aria-label"), "Fechar aviso", "the dismiss button is named");
+
+  const realConfirm = window.confirm;
+  let asked = null;
+  window.confirm = (message) => { asked = message; return false; };
+  try {
+    container.querySelector(".nce-btn[title='Clear']").click();
+  } finally {
+    window.confirm = realConfirm;
+  }
+  assertEqual(asked, "Limpar o editor?", "the clear confirmation");
+});
+
+test("FullCodeEditor: theme is dark by default, light on request, and \"auto\" follows the page", async () => {
+  await loadCodeMirror();
+  const { FullCodeEditor } = await import("../dist/fluxaway-editor.js");
+  const root = document.documentElement;
+  const original = root.getAttribute("data-theme");
+
+  const container = mountPoint();
+  render(
+    () => h("div", null,
+      h("div", { id: "th-dark" }, h(FullCodeEditor, { value: "a", language: "text/plain", showSnippets: false })),
+      h("div", { id: "th-light" }, h(FullCodeEditor, { value: "a", language: "text/plain", showSnippets: false, theme: "light" })),
+      h("div", { id: "th-auto" }, h(FullCodeEditor, { value: "a", language: "text/plain", showSnippets: false, theme: "auto" })),
+    ),
+    container,
+  );
+  await flush();
+
+  const state = (id) => {
+    const wrap = container.querySelector(`#${id} .nce-wrap`);
+    const cm = wrap.querySelector(".CodeMirror");
+    return { light: wrap.classList.contains("nce-light"), cmTheme: cm.CodeMirror.getOption("theme"), bg: getComputedStyle(cm).backgroundColor };
+  };
+  try {
+    const dark = state("th-dark");
+    assertEqual(dark.light, false, "default: dark chrome");
+    assertEqual(dark.cmTheme, "material-darker", "default: the CodeMirror theme it always had");
+    assertEqual(dark.bg, "rgb(15, 23, 42)", "default: the dark surface it always had");
+
+    const light = state("th-light");
+    assertEqual(light.light, true, "light chrome");
+    assertEqual(light.cmTheme, "default", "CodeMirror's light theme");
+    assertEqual(light.bg, "rgb(255, 255, 255)", "a light surface");
+
+    root.setAttribute("data-theme", "light");
+    await flush();
+    await flush();
+    assertEqual(state("th-auto").light, true, "auto follows data-theme=light");
+    assertEqual(state("th-auto").cmTheme, "default");
+
+    root.setAttribute("data-theme", "dark");
+    await flush();
+    await flush();
+    assertEqual(state("th-auto").light, false, "auto follows data-theme=dark");
+    assertEqual(state("th-auto").cmTheme, "material-darker");
+  } finally {
+    if (original === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", original);
+  }
 });

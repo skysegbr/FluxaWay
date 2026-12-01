@@ -1304,11 +1304,16 @@ with a toolbar, language switcher, snippet browser, and autocomplete.
 
 | Prop | Description |
 |---|---|
-| `value`, `onChange` | Controlled source code |
+| `value`, `onChange` | Controlled source code. A `value` changed from outside keeps cursor, scroll and undo; `onChange` reports edits made in the editor |
+| `docKey` | Identity of the document — a new one loads `value` as a new document |
 | `language`, `onLanguageChange` | Active language (`python`, `cython`, `go`, `rust`, `kotlin`, …) |
 | `snippets` | Snippet catalog — see `BOILERPLATES` and friends in `fluxaway-editor-snippets.js` |
 | `onCheckSyntax` | Async `(code) => { ok, message }` — wired to the toolbar's "check" action |
-| `showToolbar`, `showSnippets`, `height` | Layout toggles |
+| `showToolbar`, `showSnippets` | Layout toggles |
+| `height` | Editor area height in px or a CSS length; `"100%"` fills the parent. Reactive |
+| `theme` | `"dark"` (default), `"light"`, or `"auto"` (follows the page theme) |
+| `labels` | Every built-in text, merged over `DEFAULT_EDITOR_LABELS` |
+| `onReady(cm)` | The CodeMirror 5 instance (escape hatch), and `null` on unmount |
 
 ```js
 import { FullCodeEditor } from "./dist/fluxaway-editor.js";
