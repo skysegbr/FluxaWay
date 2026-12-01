@@ -56,6 +56,7 @@ const alertVariants = {
 
 export function Button({
   variant = "text",
+  size = "md",
   icon,
   accent = false,
   effect,
@@ -111,6 +112,7 @@ export function Button({
       ...hostProps,
       className: joinClasses(
         buttonVariants[variant] || buttonVariants.text,
+        size === "sm" && "m-button-sm",
         hasIcon && "m-button-with-icon",
         hasIcon && !hasLabel && "m-button-icon-only",
         accent && "m-button-accent",
@@ -186,7 +188,8 @@ export function Badge({ className = "", children, ...props } = {}) {
 // is unreachable by keyboard and announces no role. `aria-pressed` carries the
 // `active` state as a toggle; pass your own `role` (e.g. "radio" with
 // `ariaChecked`) to opt out of it. Without `onClick` it stays a static label.
-export function Chip({ active = false, className = "", children, ...props } = {}) {
+// `size: 'sm'` is the dense 28px variant (36px by default).
+export function Chip({ active = false, size = "md", className = "", children, ...props } = {}) {
   const interactive = typeof props.onClick === "function";
 
   return h(
@@ -197,7 +200,7 @@ export function Chip({ active = false, className = "", children, ...props } = {}
         ariaPressed: props.role ? undefined : String(Boolean(active)),
       }),
       ...props,
-      className: joinClasses("m-chip", active && "m-chip-active", className),
+      className: joinClasses("m-chip", size === "sm" && "m-chip-sm", active && "m-chip-active", className),
     },
     children,
   );

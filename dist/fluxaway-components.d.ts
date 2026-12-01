@@ -37,6 +37,8 @@ export type ButtonEffect = (typeof BUTTON_EFFECTS)[number];
 
 export declare function Button(props?: {
   variant?: "text" | "contained" | "tonal" | "danger" | "outline" | "outlined";
+  /** `"md"` (default) is the 44px touch target; `"sm"` is the dense 32px opt-in for toolbars and table actions. */
+  size?: "md" | "sm";
   icon?: VNode;
   accent?: boolean;
   effect?: ButtonEffect;
@@ -63,6 +65,8 @@ export declare function Button(props?: {
 export declare function IconButton(props?: {
   label: string;
   variant?: "text" | "contained" | "tonal" | "danger" | "outline" | "outlined";
+  /** `"md"` (default) is 44×44px; `"sm"` is 32×32px. */
+  size?: "md" | "sm";
   effect?: ButtonEffect;
   /** Forwarded to `Button`: renders `<a>` instead of `<button>`. */
   href?: string;
@@ -109,6 +113,8 @@ export declare function Chip(props?: {
   onClick?: (event: MouseEvent) => void;
   /** Only meaningful together with `onClick`. */
   disabled?: boolean;
+  /** `"md"` (default) is 36px tall; `"sm"` is 28px. */
+  size?: "md" | "sm";
   className?: string;
   children?: VNode;
 } & ExtraProps): VNode;
@@ -663,8 +669,10 @@ export declare function Slider(props?: {
   required?: boolean;
   /** What a screen reader says for the required asterisk. Default `"required"`; `""` hides it from readers (use when the control carries a native `required`). */
   requiredLabel?: string;
-  /** Shows the current numeric value next to the track. */
+  /** Shows the current value next to the track (through `formatValue` when given). */
   showValue?: boolean;
+  /** Turns the value into what a person reads ("124 BPM", "−6 dB"). Feeds the readout and `aria-valuetext`. */
+  formatValue?: (value: number) => string;
   min?: number;
   max?: number;
   step?: number;
@@ -682,6 +690,8 @@ export declare function RangeSlider(props?: {
   /** What a screen reader says for the required asterisk. Default `"required"`; `""` hides it from readers (use when the control carries a native `required`). */
   requiredLabel?: string;
   showValue?: boolean;
+  /** Turns each thumb's value into what a person reads. Feeds the readout and each thumb's `aria-valuetext`. */
+  formatValue?: (value: number) => string;
   min?: number;
   max?: number;
   step?: number;

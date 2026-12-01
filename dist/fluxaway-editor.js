@@ -220,7 +220,57 @@ function applyExternalValue(cm, text) {
 //                    renders inline squiggles + gutter markers as you type
 //   showToolbar      boolean      (default true)
 //   showSnippets     boolean      (default true)
-//   height           number       editor height in px (default 320)
+//   height           number|string  editor area height: px, or a CSS length
+//                    ("60vh"); "100%" makes the whole editor fill its parent,
+//                    which needs a height (default 320). Reactive.
+//   onReady          (cm)→void    receives the CodeMirror 5 instance once it
+//                    exists, and null when the editor unmounts — the escape
+//                    hatch for what goes beyond text (addLineClass,
+//                    setSelection + scrollIntoView, setOption("mode"))
+//   theme            "dark" | "light" | "auto"  (default "dark"). "auto"
+//                    follows the page: <html data-theme>, else the system
+//                    preference — the same rule as FluxaWay's own tokens
+//   labels           object       every text the editor writes, merged key by
+//                    key over DEFAULT_EDITOR_LABELS (English)
+
+// Every text the editor writes on its own. Pass `labels` with any subset to
+// translate it; the rest stays English.
+export const DEFAULT_EDITOR_LABELS = Object.freeze({
+  language: "Language",
+  undo: "Undo",
+  redo: "Redo",
+  autoIndent: "Auto-indent",
+  comment: "Comment line",
+  search: "Search",
+  checkSyntax: "Check syntax",
+  increaseFont: "Increase font",
+  decreaseFont: "Decrease font",
+  fullScreen: "Full screen",
+  clear: "Clear",
+  clearConfirm: "Clear the editor?",
+  openSnippets: "Open snippets",
+  closeSnippets: "Close snippets",
+  searchSnippets: "Search snippet…",
+  noSnippets: "No results.",
+  checking: "Checking…",
+  noErrors: "No errors found.",
+  errorFound: "Error found.",
+  checkFailed: "Failed to check.",
+  dismiss: "Dismiss",
+});
+
+// The page's theme as FluxaWay's tokens resolve it: <html data-theme> wins,
+// otherwise the system preference.
+function pageTheme() {
+  if (typeof document === "undefined") return "dark";
+  const forced = document.documentElement.getAttribute("data-theme");
+  if (forced === "dark" || forced === "light") return forced;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+// CodeMirror theme per editor theme. "default" ships inside codemirror.css;
+// "material-darker" is assets/codemirror/theme/material-darker.min.css.
+const CODEMIRROR_THEMES = { dark: "material-darker", light: "default" };
 
 // Values are CodeMirror mode names/MIMEs — the host page must load the
 // matching mode scripts (assets/codemirror/mode/…) for highlighting to apply;
@@ -261,9 +311,13 @@ export function FullCodeEditor({
   showToolbar = true,
   showSnippets = true,
   height = 320,
+  onReady,
+  theme = "dark",
+  labels,
   className = "",
   style,
 } = {}) {
+  const L = labels ? { ...DEFAULT_EDITOR_LABELS, ...labels } : DEFAULT_EDITOR_LABELS;
   const editorWrapRef = useRef(null);
   const cmRef         = useRef(null);
   // Refs so the CM init effect (runs once) always sees the current values.
@@ -277,6 +331,15 @@ export function FullCodeEditor({
   // not reported back through onChange.
   const applyingValueRef = useRef(false);
   const docKeyRef     = useRef(docKey);
+  const onReadyRef    = useRef(onReady);
+  onReadyRef.current  = onReady;
+  // "100%": the editor fills its parent instead of sizing its text area.
+  const fill = height === "100%";
+  // "auto" tracks the page theme; "dark" and "light" are fixed.
+  const [pageMode, setPageMode] = useState(pageTheme);
+  const mode = theme === "auto" ? pageMode : theme === "light" ? "light" : "dark";
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [fontSize,     setFontSize]     = useState(14);
   const [snippetOpen,  setSnippetOpen]  = useState(true);
   const [activeTab,    setActiveTab]    = useState(language);
@@ -325,7 +388,7 @@ export function FullCodeEditor({
       cm = CM(el, {
         value:             value ?? "",
         mode:              language,
-        theme:             "material-darker",
+        theme:             CODEMIRROR_THEMES[modeRef.current],
         lineNumbers:       true,
         indentUnit:        4,
         tabSize:           4,
@@ -348,7 +411,7 @@ export function FullCodeEditor({
       console.error("[FullCodeEditor] CM init error:", err);
       return;
     }
-    cm.setSize("100%", height);
+    cm.setSize("100%", fill ? "100%" : height);
 
     // Inline diagnostics via the lint addon (when the host page loads it):
     // onLint(code, language) resolves to [{ line, col, message, severity }]
@@ -386,8 +449,50 @@ export function FullCodeEditor({
       if (line.slice(s, cur.ch).length >= 2 && !editor.state.completionActive) editor.showHint?.({ completeSingle: false });
     });
     cmRef.current = cm;
-    return () => { cm.getWrapperElement().remove(); cmRef.current = null; };
+    onReadyRef.current?.(cm);
+    return () => {
+      onReadyRef.current?.(null);
+      cm.getWrapperElement().remove();
+      cmRef.current = null;
+    };
   }, []);
+
+  // Height follows the prop. In fill mode CodeMirror cannot see its box
+  // change (only window resizes reach it), so a resized panel refreshes it —
+  // on the next frame, never inside the observer callback.
+  useEffect(() => {
+    cmRef.current?.setSize("100%", fill ? "100%" : height);
+  }, [height]);
+
+  // theme: "auto" — follow <html data-theme> and, when it is absent, the
+  // system preference, both of which can change while the editor is open.
+  useEffect(() => {
+    if (theme !== "auto" || typeof document === "undefined") return;
+    const sync = () => setPageMode(pageTheme());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    media?.addEventListener?.("change", sync);
+    return () => { observer.disconnect(); media?.removeEventListener?.("change", sync); };
+  }, [theme]);
+
+  useEffect(() => {
+    cmRef.current?.setOption("theme", CODEMIRROR_THEMES[mode]);
+  }, [mode]);
+
+  useEffect(() => {
+    const cm = cmRef.current;
+    const host = editorWrapRef.current;
+    if (!fill || !cm || !host || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => cm.refresh());
+    });
+    observer.observe(host);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [fill]);
 
   // Sync the `value` prop into the buffer. Same document: apply only what
   // changed (cursor, scroll and undo history survive). New `docKey`: load it as
@@ -437,17 +542,17 @@ export function FullCodeEditor({
   const tbToggleComment = () => { cm()?.toggleComment?.(); cm()?.focus(); };
   const tbSearch = () => { cm()?.execCommand?.("find"); };
   const tbFull   = () => { const c = cm(); c?.setOption("fullScreen", !c.getOption("fullScreen")); };
-  const tbClear  = () => { if (!cm()?.getValue().trim() || confirm("Clear the editor?")) { cm()?.setValue(""); cm()?.focus(); } };
+  const tbClear  = () => { if (!cm()?.getValue().trim() || confirm(L.clearConfirm)) { cm()?.setValue(""); cm()?.focus(); } };
   const tbCheckSyntax = useCallback(async () => {
     if (!onCheckSyntax || checking) return;
     setChecking(true);
-    setDiagnostics({ kind: "pending", msg: "Checking…" });
+    setDiagnostics({ kind: "pending", msg: L.checking });
     try {
       const result = await onCheckSyntax(cm()?.getValue() ?? "", language);
       setDiagnostics(result.ok
-        ? { kind: "ok",    msg: "No errors found." }
-        : { kind: "error", msg: result.diagnostics?.[0]?.message ?? "Error found." });
-    } catch { setDiagnostics({ kind: "error", msg: "Failed to check." }); }
+        ? { kind: "ok",    msg: L.noErrors }
+        : { kind: "error", msg: result.diagnostics?.[0]?.message ?? L.errorFound });
+    } catch { setDiagnostics({ kind: "error", msg: L.checkFailed }); }
     finally   { setChecking(false); }
   }, [onCheckSyntax, checking, language]);
 
@@ -486,38 +591,38 @@ export function FullCodeEditor({
     ? languages
     : [...languages, { value: language, label: language }];
 
-  return h("div", { className: jc("nce-wrap", className), style },
+  return h("div", { className: jc("nce-wrap", fill && "nce-fill", mode === "light" && "nce-light", className), style },
 
     showToolbar && h("div", { className: "nce-toolbar" },
       h("select", {
         className: "nce-lang-select",
-        title:     "Language",
+        title:     L.language,
         value:     language,
         onChange:  (e) => { onLanguageChange?.(e.target.value); },
       }, langOptions.map(l => h("option", { key: l.value, value: l.value }, l.label))),
 
       h("span", { className: "nce-sep" }),
 
-      h("button", { type: "button", className: "nce-btn", title: "Undo",           onClick: tbUndo           }, h("i", { className: "bi bi-arrow-counterclockwise" })),
-      h("button", { type: "button", className: "nce-btn", title: "Redo",           onClick: tbRedo           }, h("i", { className: "bi bi-arrow-clockwise"         })),
-      h("button", { type: "button", className: "nce-btn", title: "Auto-indent",    onClick: tbIndent         }, h("i", { className: "bi bi-text-indent-left"        })),
-      h("button", { type: "button", className: "nce-btn", title: "Comment line",   onClick: tbToggleComment  }, h("i", { className: "bi bi-chat-left-text"          })),
-      h("button", { type: "button", className: "nce-btn", title: "Search",         onClick: tbSearch         }, h("i", { className: "bi bi-search"                 })),
-      onCheckSyntax && h("button", { type: "button", className: "nce-btn", title: "Check syntax", onClick: tbCheckSyntax, disabled: checking },
+      h("button", { type: "button", className: "nce-btn", title: L.undo,           onClick: tbUndo           }, h("i", { className: "bi bi-arrow-counterclockwise" })),
+      h("button", { type: "button", className: "nce-btn", title: L.redo,           onClick: tbRedo           }, h("i", { className: "bi bi-arrow-clockwise"         })),
+      h("button", { type: "button", className: "nce-btn", title: L.autoIndent,     onClick: tbIndent         }, h("i", { className: "bi bi-text-indent-left"        })),
+      h("button", { type: "button", className: "nce-btn", title: L.comment,        onClick: tbToggleComment  }, h("i", { className: "bi bi-chat-left-text"          })),
+      h("button", { type: "button", className: "nce-btn", title: L.search,         onClick: tbSearch         }, h("i", { className: "bi bi-search"                 })),
+      onCheckSyntax && h("button", { type: "button", className: "nce-btn", title: L.checkSyntax, onClick: tbCheckSyntax, disabled: checking },
         h("i", { className: "bi bi-bug" }),
       ),
 
       h("span", { className: "nce-sep" }),
 
-      h("button", { type: "button", className: "nce-btn", title: "Increase font",  onClick: () => setFontSize(s => Math.min(s + 1, 24)) }, h("i", { className: "bi bi-zoom-in"    })),
-      h("button", { type: "button", className: "nce-btn", title: "Decrease font",  onClick: () => setFontSize(s => Math.max(s - 1,  9)) }, h("i", { className: "bi bi-zoom-out"   })),
-      h("button", { type: "button", className: "nce-btn", title: "Full screen",    onClick: tbFull           }, h("i", { className: "bi bi-fullscreen"              })),
-      h("button", { type: "button", className: "nce-btn", title: "Clear",          onClick: tbClear          }, h("i", { className: "bi bi-trash"                  })),
+      h("button", { type: "button", className: "nce-btn", title: L.increaseFont,   onClick: () => setFontSize(s => Math.min(s + 1, 24)) }, h("i", { className: "bi bi-zoom-in"    })),
+      h("button", { type: "button", className: "nce-btn", title: L.decreaseFont,   onClick: () => setFontSize(s => Math.max(s - 1,  9)) }, h("i", { className: "bi bi-zoom-out"   })),
+      h("button", { type: "button", className: "nce-btn", title: L.fullScreen,     onClick: tbFull           }, h("i", { className: "bi bi-fullscreen"              })),
+      h("button", { type: "button", className: "nce-btn", title: L.clear,          onClick: tbClear          }, h("i", { className: "bi bi-trash"                  })),
 
       showSnippets && h("span", { className: "nce-sep" }),
       showSnippets && h("button", {
         type: "button", className: jc("nce-btn", snippetOpen && "nce-btn-active"),
-        title: snippetOpen ? "Close snippets" : "Open snippets",
+        title: snippetOpen ? L.closeSnippets : L.openSnippets,
         onClick: () => setSnippetOpen(o => !o),
       }, h("i", { className: "bi bi-code-square" })),
     ),
@@ -527,7 +632,7 @@ export function FullCodeEditor({
       // Editor area — height driven by CodeMirror setSize
       h("div", { className: "nce-editor-area" },
         !hasCM && h("p", { className: "nce-no-cm" }, "CodeMirror not found — load it before using FullCodeEditor."),
-        h("div", { ref: editorWrapRef }),
+        h("div", { ref: editorWrapRef, className: "nce-editor-host" }),
       ),
 
       // Snippet browser
@@ -537,7 +642,7 @@ export function FullCodeEditor({
           h("input", {
             type:        "text",
             className:   "nce-snippets-input",
-            placeholder: "Search snippet…",
+            placeholder: L.searchSnippets,
             value:       searchQuery,
             onInput:     (e) => setSearchQuery(e.target.value),
           }),
@@ -567,7 +672,7 @@ export function FullCodeEditor({
               h("span", { className: "nce-snippet-key" }, key),
             ),
           ),
-          filteredItems.length === 0 && h("p", { className: "nce-snippets-empty" }, "No results."),
+          filteredItems.length === 0 && h("p", { className: "nce-snippets-empty" }, L.noSnippets),
         ),
       ),
     ),
@@ -575,7 +680,7 @@ export function FullCodeEditor({
     diagnostics && h("div", { className: jc("nce-diagnostics", `nce-diag-${diagnostics.kind}`) },
       h("i", { className: jc("bi", diagnostics.kind === "ok" ? "bi-check-circle" : diagnostics.kind === "pending" ? "bi-hourglass-split" : "bi-exclamation-triangle") }),
       " ", diagnostics.msg,
-      h("button", { type: "button", className: "nce-diag-close", onClick: () => setDiagnostics(null) }, "×"),
+      h("button", { type: "button", className: "nce-diag-close", ariaLabel: L.dismiss, title: L.dismiss, onClick: () => setDiagnostics(null) }, "×"),
     ),
   );
 }

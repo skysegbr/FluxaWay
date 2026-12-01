@@ -204,12 +204,12 @@ Minimal page:
 tag and pin the CDN URL to it, for example:
 
 ```text
-https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.26.3/dist/fluxaway.js
+https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.27.0/dist/fluxaway.js
 ```
 
 ### Subresource Integrity (SRI) — pin the bytes, not just the tag
 
-Pinning to `@v0.26.3` pins the *URL*, but a git tag can still be moved, so it is
+Pinning to `@v0.27.0` pins the *URL*, but a git tag can still be moved, so it is
 not a cryptographic guarantee of *which bytes* run. For the strongest
 supply-chain posture — the whole reason FluxaWay ships zero dependencies — add an
 `integrity` hash so the browser refuses to execute a file that doesn't match,
@@ -219,13 +219,13 @@ even if the CDN or the tag is ever tampered with. Pair it with
 ```html
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.26.3/dist/fluxaway-ui.min.css"
+  href="https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.27.0/dist/fluxaway-ui.min.css"
   integrity="sha384-…"
   crossorigin="anonymous"
 />
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.26.3/dist/fluxaway.min.js"
+  src="https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.27.0/dist/fluxaway.min.js"
   integrity="sha384-…"
   crossorigin="anonymous"
 ></script>
@@ -239,7 +239,7 @@ local file or straight from the CDN URL:
 python -c "import base64,hashlib,sys;print('sha384-'+base64.b64encode(hashlib.sha384(open(sys.argv[1],'rb').read()).digest()).decode())" dist/fluxaway.min.js
 
 # from the pinned CDN URL (verifies what will actually be served)
-python -c "import base64,hashlib,sys,urllib.request as u;print('sha384-'+base64.b64encode(hashlib.sha384(u.urlopen(sys.argv[1]).read()).digest()).decode())" https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.26.3/dist/fluxaway.min.js
+python -c "import base64,hashlib,sys,urllib.request as u;print('sha384-'+base64.b64encode(hashlib.sha384(u.urlopen(sys.argv[1]).read()).digest()).decode())" https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@v0.27.0/dist/fluxaway.min.js
 ```
 
 **ES-module caveat.** `integrity` only covers the file the browser fetches
@@ -383,9 +383,9 @@ location /dist/ {
 is a footgun on an *unversioned* path like `/dist/fluxaway.js` served from your own
 origin: after you update the file, browsers keep the stale copy for a year.
 Immutable caching is safe only when the URL changes whenever the content does —
-a pinned CDN tag (`@v0.26.3`), a bundler output filename, or a versioned path
+a pinned CDN tag (`@v0.27.0`), a bundler output filename, or a versioned path
 such as `/dist/0.19.2/fluxaway.min.js`. For an unversioned self-hosted `/dist`, use
-`Cache-Control: no-cache` (revalidate via ETag) instead. A `?v=0.26.3` query,
+`Cache-Control: no-cache` (revalidate via ETag) instead. A `?v=0.27.0` query,
 bumped on release, is safe on the **stylesheet** only — never on a module URL:
 the component modules import `./fluxaway.js` without it, so the browser would
 load the framework twice and nothing renders (`docs/AI_SPEC.md` §14).
@@ -1078,10 +1078,10 @@ version of FluxaWay.
 | `AvatarGroup` | `avatars`, `max`, `size` — overlapping stack, extras collapse into a `+N` counter |
 | `Badge` | — (status variants via `className`: `m-badge-success` · `m-badge-warning` · `m-badge-danger`) |
 | `Breadcrumb` | `items` (`{ label, href?, onClick?, icon? }`), `separator` — last item gets `aria-current="page"` |
-| `Button` | `variant` (text · contained · tonal · outline · danger), `effect` (reflection · edge · split · aperture · charge · corners · pulse · phase · conductor), `icon`, `accent`, `type`, `disabled` — effects are official token-driven interaction signatures; Metallic gives conductor an exact recipe per finish; icon-only usage requires `ariaLabel`/`ariaLabelledby` |
+| `Button` | `variant` (text · contained · tonal · outline · danger), `size` (md 44px · sm 32px), `effect` (reflection · edge · split · aperture · charge · corners · pulse · phase · conductor), `icon`, `accent`, `type`, `disabled` — effects are official token-driven interaction signatures; Metallic gives conductor an exact recipe per finish; icon-only usage requires `ariaLabel`/`ariaLabelledby` |
 | `Card` | `padded` — combine with `m-card-media`/`-zoom`, `m-card-reveal`, `m-card-float`, `m-card-glow` (+ `-amber`/`-violet`/`-emerald`), `m-card-expand-group`/`-expand`, or `m-card-pricing` for the CSS-only card variants (see `docs/AI_SPEC.md` §9) |
 | `Checkbox` | `id`, `label`, `checked`, `onChange` |
-| `Chip` | `active` |
+| `Chip` | `active`, `size` (md 36px · sm 28px) |
 | `CodeEditor` | `value`, `onChange`, `mode`, `theme` — lightweight CodeMirror wrapper (see also `FullCodeEditor`) |
 | `Collapse` | `title`, `defaultOpen`/`open`, `onToggle`, `actions`, `badge` |
 | `Combobox` | `id`, `label`, `options`, `value`, `onChange`, `searchPlaceholder` |
@@ -1096,7 +1096,7 @@ version of FluxaWay.
 | `EmptyState` | `title`, `description`, `action` |
 | `FileDropZone` | `onFiles`, `accept`, `multiple`, `progress`, `label`, `hint` |
 | `FormField` | `id`, `label`, `help`, `error` — without `id`, a single input/select/textarea/button child is wired to the label, help and error automatically |
-| `IconButton` | `label`, `variant` |
+| `IconButton` | `label`, `variant`, `size` (md 44×44 · sm 32×32) |
 | `Menu` | `trigger`, `items` (`{ key, label, onClick, danger, divider, children }`) — like `Dropdown`, but any item can nest a `children` array to open a flyout submenu at any depth |
 | `Navbar` | `brand`, `items`, `actions`, `defaultOpen`/`open`, `onToggle` — collapses into a hamburger menu below 768px, and above it for as long as the links do not fit on one line (the bar measures itself and never wraps) |
 | `NumberInput` | `id`, `label`, `min`/`max`/`step`, `value` (number \| `null`), `onChange` — numeric field with −/+ steppers; clamps and rounds to the step precision (typed values are clamped on blur) |
@@ -1105,10 +1105,10 @@ version of FluxaWay.
 | `Progress` | `value`, `max`, `label` |
 | `Radio` | `id`, `label`, `checked`, `onChange` — single option, same anatomy as `Checkbox` |
 | `RadioGroup` | `id`, `label`, `options`, `value`, `onChange`, `inline` — native radios sharing a `name`, one controlled value for the group |
-| `RangeSlider` | `label`, `min`/`max`/`step`, `value` (`[lower, upper]`), `onChange`, `showValue`, `minLabel`/`maxLabel` — dual-thumb range; each thumb clamps against the other |
+| `RangeSlider` | `label`, `min`/`max`/`step`, `value` (`[lower, upper]`), `onChange`, `showValue`, `formatValue`, `minLabel`/`maxLabel` — dual-thumb range; each thumb clamps against the other |
 | `Select` | `id`, `label`, `options`, `value`, `onChange` |
 | `Skeleton` | `variant` (rect · text · circle), `width`, `height`, `lines` — aria-hidden loading placeholder |
-| `Slider` | `label`, `min`/`max`/`step`, `value`, `onInput`, `showValue` — wraps a native `<input type="range">` |
+| `Slider` | `label`, `min`/`max`/`step`, `value`, `onInput`, `showValue`, `formatValue` (readout + `aria-valuetext`) — wraps a native `<input type="range">` |
 | `Spinner` | `label` |
 | `Stat` | `value`, `label`, `icon`, `delta` (colors by leading sign), `help` — KPI tile |
 | `StatGrid` | children — auto-fit grid wrapper for `Stat` tiles |
@@ -1304,11 +1304,16 @@ with a toolbar, language switcher, snippet browser, and autocomplete.
 
 | Prop | Description |
 |---|---|
-| `value`, `onChange` | Controlled source code |
+| `value`, `onChange` | Controlled source code. A `value` changed from outside keeps cursor, scroll and undo; `onChange` reports edits made in the editor |
+| `docKey` | Identity of the document — a new one loads `value` as a new document |
 | `language`, `onLanguageChange` | Active language (`python`, `cython`, `go`, `rust`, `kotlin`, …) |
 | `snippets` | Snippet catalog — see `BOILERPLATES` and friends in `fluxaway-editor-snippets.js` |
 | `onCheckSyntax` | Async `(code) => { ok, message }` — wired to the toolbar's "check" action |
-| `showToolbar`, `showSnippets`, `height` | Layout toggles |
+| `showToolbar`, `showSnippets` | Layout toggles |
+| `height` | Editor area height in px or a CSS length; `"100%"` fills the parent. Reactive |
+| `theme` | `"dark"` (default), `"light"`, or `"auto"` (follows the page theme) |
+| `labels` | Every built-in text, merged over `DEFAULT_EDITOR_LABELS` |
+| `onReady(cm)` | The CodeMirror 5 instance (escape hatch), and `null` on unmount |
 
 ```js
 import { FullCodeEditor } from "./dist/fluxaway-editor.js";

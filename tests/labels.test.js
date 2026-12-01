@@ -151,3 +151,50 @@ test("labels: DatePicker takes every calendar text as a prop; without them it is
   assert(labels.includes("Mês anterior") && labels.includes("Próximo mês"), JSON.stringify(labels));
   assert(!labels.includes("Previous month") && !labels.includes("Next month"));
 });
+
+// FullCodeEditor has ~20 texts, so they travel as one `labels` object merged
+// key by key over the exported English defaults.
+test("labels: FullCodeEditor takes every text through labels; without them it is unchanged", async () => {
+  const { FullCodeEditor, DEFAULT_EDITOR_LABELS } = await import("../dist/fluxaway-editor.js");
+  const PT = {
+    language: "Linguagem", undo: "Desfazer", redo: "Refazer", autoIndent: "Indentar", comment: "Comentar linha",
+    search: "Buscar", checkSyntax: "Verificar sintaxe", increaseFont: "Aumentar fonte", decreaseFont: "Diminuir fonte",
+    fullScreen: "Tela cheia", clear: "Limpar", clearConfirm: "Limpar o editor?", openSnippets: "Abrir trechos",
+    closeSnippets: "Fechar trechos", searchSnippets: "Buscar trecho…", noSnippets: "Nada encontrado.",
+    checking: "Verificando…", noErrors: "Nenhum erro.", errorFound: "Erro encontrado.", checkFailed: "Falha ao verificar.",
+    dismiss: "Fechar aviso",
+  };
+  assertEqual(Object.keys(PT).sort().join(), Object.keys(DEFAULT_EDITOR_LABELS).sort().join(), "the test covers every key");
+
+  const texts = (root) => [
+    ...spoken(root),
+    ...[...root.querySelectorAll("[placeholder]")].map((node) => node.getAttribute("placeholder")),
+    ...[...root.querySelectorAll(".nce-snippets-empty")].map((node) => node.textContent),
+  ];
+  const editor = async (labels) => {
+    const container = mountPoint();
+    render(() => h(FullCodeEditor, { value: "", language: "text/plain", onCheckSyntax: async () => ({ ok: true }), labels }), container);
+    await flush();
+    // The built-in catalog is never empty: the empty state needs a search that finds nothing.
+    const search = container.querySelector(".nce-snippets-input");
+    search.value = "zzzz-no-such-snippet";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    return texts(container);
+  };
+
+  const english = await editor(undefined);
+  for (const key of ["language", "undo", "redo", "autoIndent", "comment", "search", "checkSyntax", "increaseFont", "decreaseFont", "fullScreen", "clear", "closeSnippets", "searchSnippets", "noSnippets"]) {
+    assert(english.includes(DEFAULT_EDITOR_LABELS[key]), `default ${key} "${DEFAULT_EDITOR_LABELS[key]}" in ${JSON.stringify(english)}`);
+  }
+
+  const portuguese = await editor(PT);
+  for (const key of ["language", "undo", "redo", "autoIndent", "comment", "search", "checkSyntax", "increaseFont", "decreaseFont", "fullScreen", "clear", "closeSnippets", "searchSnippets", "noSnippets"]) {
+    assert(portuguese.includes(PT[key]), `${key} "${PT[key]}" in ${JSON.stringify(portuguese)}`);
+  }
+  const leaked = portuguese.filter((text) => Object.values(DEFAULT_EDITOR_LABELS).includes(text));
+  assertEqual(leaked.join(" | "), "", "an English default leaked through");
+
+  const partial = await editor({ undo: "Desfazer" });
+  assert(partial.includes("Desfazer") && partial.includes("Redo"), "a partial object keeps English for the rest");
+});

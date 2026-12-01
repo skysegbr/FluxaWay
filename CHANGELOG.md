@@ -5,6 +5,51 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.27.0] - 2026-12-01
+
+### Added
+- `Slider` and `RangeSlider` `formatValue(value) → string`. It feeds the
+  `showValue` readout **and** `aria-valuetext`, so units ("124 BPM", "−6 dB")
+  and non-linear scales mapped onto the track (a log 40 Hz–16 kHz frequency on
+  a 0–1000 position) are shown and announced as text; before, the readout was
+  the raw number and a screen reader announced the raw position.
+- `size: 'sm'` on `Button` (32px), `IconButton` (32×32) and `Chip` (28px): the
+  dense opt-in for toolbars, table actions and sequencer rows, still above the
+  WCAG 2.2 24px minimum. The default stays the 44px touch target (36px for a
+  Chip). Apps used to lower `min-height` through `className`.
+- `FullCodeEditor` `onReady(cm)`: the CodeMirror 5 instance once it exists,
+  and `null` on unmount — for line marks, jumping to a line, re-highlighting.
+  Apps dug it out of the DOM (`.CodeMirror` → `.CodeMirror`) and waited a
+  frame for it to exist. It is CodeMirror's API, documented as an escape hatch.
+- `FullCodeEditor` `height` is now reactive and accepts a CSS length;
+  `height: "100%"` makes the editor fill its parent, toolbar included, and
+  follows the parent's resizes. It used to be read once, in pixels, so an
+  editor in a resizable panel needed its own `ResizeObserver` + `setSize`.
+- `FullCodeEditor` `labels` and the exported `DEFAULT_EDITOR_LABELS`: every
+  text the editor writes — toolbar titles, the clear confirmation, the
+  check-syntax messages, the snippet search — merged key by key over the
+  English defaults. They were hard-coded, against the rule that built-in text
+  is replaceable; apps turned the toolbar off instead. The diagnostics bar's
+  "×" also gets an accessible name (`dismiss`). `tests/labels.test.js` now
+  covers the editor.
+- `FullCodeEditor` `theme`: `"dark"` (default, unchanged — pixel-identical),
+  `"light"`, or `"auto"`, which follows `<html data-theme>` and the system
+  preference live. The editor was always a dark block, even on a light page;
+  its colors are now `--nce-*` variables with a light set, and the light mode
+  uses CodeMirror's built-in `default` theme.
+
+### Changed
+- **Several children of a `Button` or a `Chip` now sit side by side.** Both
+  were a one-column grid, so `h(Button, null, label, arrow)` put each child on
+  its own row: the icon above "Refresh" in `examples/components`, the arrow
+  under "Start an action" in `examples/mobile`. They now flow into columns,
+  centered and 8px apart (4px in a Chip). A single child renders exactly as
+  before, and so does a Button with `icon`. Both stay grid containers, so app
+  CSS that lays a Button out with `grid-template-columns` / `justify-items`
+  keeps working (`examples/complete-page` is pixel-identical). A layout that
+  relied on the stacking must now ask for it, e.g.
+  `style: { gridAutoFlow: 'row' }`.
+
 ## [0.26.3] - 2026-12-01
 
 ### Fixed

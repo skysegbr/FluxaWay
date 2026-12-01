@@ -128,7 +128,7 @@ https://cdn.jsdelivr.net/gh/skysegbr/FluxaWay@main/dist/fluxaway-components-them
 ```
 
 Use `@main` for the latest code during development. For production, pin a
-release tag such as `@v0.26.3`. In a multi-file project the URL must be
+release tag such as `@v0.27.0`. In a multi-file project the URL must be
 **identical in every file**, or the framework loads twice — see §14, "The same
 app from the CDN".
 
@@ -1403,6 +1403,7 @@ otherwise a screen reader announces English in the middle of your page.
 | CommandPalette | `ariaLabel`, `placeholder`, `emptyLabel` |
 | AvatarGroup | `moreLabel` — a function: `(count) => 'mais ' + count` |
 | SpeedDial / Breadcrumb, TreeView, ContextMenu | `label` / `ariaLabel` |
+| FullCodeEditor (§10) | `labels` — one object for its ~20 texts, merged key by key over the exported `DEFAULT_EDITOR_LABELS` (`{ undo: 'Desfazer', clearConfirm: 'Limpar o editor?' }`) |
 
 ```js
 // A Brazilian Portuguese contact form
@@ -1435,6 +1436,7 @@ RangeSlider — as the example above does.
 // Button
 h(Button, {
   variant: 'outline',     // 'text' | 'contained' | 'tonal' | 'danger' | 'outline'
+  size: 'md',             // 'md' (default, 44px touch target) | 'sm' (32px, dense UIs)
   icon: 'close',          // optional leading icon; 'close' is built in, or pass a VNode/text icon
   accent: true,           // optional theme-colored leading border + icon emphasis
   effect: 'conductor',    // optional official interaction signature (nine choices below)
@@ -1442,6 +1444,18 @@ h(Button, {
   disabled: false,
   onClick: fn,
 }, 'Clear filters')
+
+// Several children sit side by side, centered, 8px apart — a name and a kind,
+// a label and an arrow — no wrapper needed:
+h(Button, { variant: 'text' }, h('b', null, 'Bass'), h('small', null, 'synth'))
+// A Button is a grid container that flows into columns, so app CSS may lay it
+// out as a grid: grid-template-columns: minmax(0, 1fr) auto + justify-items:
+// start gives a nav row whose label hugs the start and whose count the end.
+//
+// size: 'sm' is the opt-in for toolbars, table actions and sequencer rows —
+// 32px, still above the WCAG 2.2 24px minimum. Keep 44px wherever a finger is
+// the likely pointer. IconButton takes the same size (32×32); Chip has its own
+// sm (28px, 36px by default).
 
 // Button as a LINK — pass `href` and it renders <a class="m-button …"> instead of
 // <button>, identical to look at. Use it for every call-to-action that navigates
@@ -1486,6 +1500,7 @@ h(Button, {
 h(IconButton, {
   label: 'Close',         // aria-label (required)
   variant: 'tonal',       // same variants as Button
+  size: 'md',             // 'sm' → 32×32
   onClick: fn,
 }, '✕')
 
@@ -1498,6 +1513,7 @@ h(Badge, { className: 'm-badge-success' }, '3')
 // Chip — a static label, or a toggle/filter when it has onClick
 h(Chip, { active: form.dirty }, 'Modified')             // no onClick → <span>, not focusable
 h(Chip, { active: on, onClick: () => setOn(!on) }, 'Design')
+h(Chip, { size: 'sm', onClick: toggle }, 'Kick')          // dense: 28px tall (36px by default)
 // with onClick → <button type="button" aria-pressed="true|false">: focusable,
 // Enter/Space work, `disabled` is supported. This is the component for filter
 // chips — never put onClick on a Badge or a plain <span>. For a one-of-many
@@ -1885,6 +1901,18 @@ h(Slider, {
   showValue: true,   // shows the current numeric value next to the track
 })
 
+// formatValue(value) → string: units, or a non-linear scale mapped onto the
+// track. The same text is shown AND announced (aria-valuetext) — without it a
+// screen reader reads the raw position ("500").
+h(Slider, {
+  label: 'Cutoff',
+  min: 0, max: 1000,                        // position on the track
+  value: position,
+  onInput: (e) => setPosition(Number(e.target.value)),
+  showValue: true,
+  formatValue: (p) => `${Math.round(40 * 400 ** (p / 1000))} Hz`,  // log 40 Hz–16 kHz
+})
+
 // RangeSlider — dual-thumb range, value/onChange use a [lower, upper] tuple
 h(RangeSlider, {
   label: 'Price range',
@@ -1892,6 +1920,7 @@ h(RangeSlider, {
   value: [priceMin, priceMax],
   onChange: ([lo, hi]) => { setPriceMin(lo); setPriceMax(hi); },
   showValue: true,
+  formatValue: (v) => `$${v}`,              // each thumb's readout and aria-valuetext
 })
 // Each thumb clamps against the other (lower can never cross upper) and has
 // its own aria-label ("Minimum"/"Maximum" by default, override with
@@ -2709,7 +2738,11 @@ assets in `assets/codemirror/` (no CDN).
 | `language`, `onLanguageChange` | Active language (`python`, `cython`, `go`, `rust`, `kotlin`, …) |
 | `snippets` | Snippet catalog — see `BOILERPLATES` in `fluxaway-editor-snippets.js` |
 | `onCheckSyntax` | Async `(code) => { ok, message }` — wired to the toolbar's "check" action |
-| `showToolbar`, `showSnippets`, `height` | Layout toggles |
+| `showToolbar`, `showSnippets` | Layout toggles |
+| `height` | Editor area height: px (default 320) or a CSS length (`"60vh"`). `"100%"` makes the whole editor fill its parent, which must have a height. Changes apply live |
+| `onReady(cm)` | Receives the CodeMirror 5 instance once it exists, and `null` on unmount |
+| `theme` | `"dark"` (default — the look it always had), `"light"`, or `"auto"`: follows `<html data-theme>`, else the system preference, live |
+| `labels` | Every text the editor writes (toolbar titles, the clear confirmation, the check-syntax messages, the snippet search), merged key by key over `DEFAULT_EDITOR_LABELS` |
 
 ```js
 import { FullCodeEditor } from "/dist/fluxaway-editor.js";
@@ -2731,6 +2764,48 @@ with the cursor and scroll at the top and an empty undo history.
 
 ```js
 h(FullCodeEditor, { value: file.text, docKey: file.name, onChange: (text) => saveDraft(file.name, text) })
+```
+
+**Theme and language.** A page with a ThemeToggle passes `theme: "auto"`: the
+editor switches with the page — chrome and syntax colors (CodeMirror's
+`default` theme in light, `material-darker` in dark; load
+`assets/codemirror/theme/material-darker.min.css` for the dark one). Without
+`theme` it stays dark, as it always was. On a page in another language pass
+`labels`; any key left out stays English.
+
+```js
+import { FullCodeEditor, DEFAULT_EDITOR_LABELS } from "/dist/fluxaway-editor.js";
+
+h(FullCodeEditor, {
+  value: code, onChange: setCode, language: "python", theme: "auto",
+  labels: { undo: "Desfazer", redo: "Refazer", clear: "Limpar", clearConfirm: "Limpar o editor?",
+            searchSnippets: "Buscar trecho…", noSnippets: "Nada encontrado." },
+})
+```
+
+**Beyond text: `onReady`.** Marking error lines, jumping to a line from an
+error list or re-highlighting after a custom mode's data changed need the
+editor itself. `onReady(cm)` hands over the **CodeMirror 5 instance** — never
+dig it out of the DOM (`.CodeMirror` → `.CodeMirror`), and never wait a frame
+for it. This is an escape hatch tied to the vendored CodeMirror 5
+(`assets/codemirror/`): its API is CodeMirror's, not FluxaWay's, so a future
+change of editor engine would break it. Keep the instance in a ref, not state.
+
+```js
+const cmRef = useRef(null);
+useEffect(() => {
+  const cm = cmRef.current;
+  if (!cm) return;
+  for (const { line } of errors) cm.addLineClass(line - 1, "background", "app-error-line");
+  return () => { for (const { line } of errors) cm.removeLineClass(line - 1, "background", "app-error-line"); };
+}, [errors]);
+
+h("section", { className: "app-code-panel" },                   // a flex/grid cell with a height
+  h(FullCodeEditor, {
+    value: song, onChange: setSong, language: "text/plain",
+    height: "100%",                                              // fill the panel, follow its resizes
+    onReady: (cm) => { cmRef.current = cm; },
+  }))
 ```
 
 ### `fluxaway-charts` — charts & dashboards
