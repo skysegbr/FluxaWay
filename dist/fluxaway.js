@@ -1921,6 +1921,8 @@ function clearRef(ref) {
   ref.current = null;
 }
 
+const ARIA_PROP = /^aria[A-Z]/;
+
 function attributeAlias(name) {
   if (name === "className") {
     return "class";
@@ -1930,72 +1932,14 @@ function attributeAlias(name) {
     return "for";
   }
 
-  if (name === "ariaLabel") {
-    return "aria-label";
-  }
-
-  if (name === "ariaInvalid") {
-    return "aria-invalid";
-  }
-
-  if (name === "ariaDescribedby") {
-    return "aria-describedby";
-  }
-
-  if (name === "ariaSelected") {
-    return "aria-selected";
-  }
-
-  if (name === "ariaModal") {
-    return "aria-modal";
-  }
-
-  if (name === "ariaLabelledby") {
-    return "aria-labelledby";
-  }
-
-  if (name === "ariaHidden") {
-    return "aria-hidden";
-  }
-
-  if (name === "ariaLive") {
-    return "aria-live";
-  }
-
-  if (name === "ariaExpanded") {
-    return "aria-expanded";
-  }
-
-  if (name === "ariaControls") {
-    return "aria-controls";
-  }
-
-  if (name === "ariaHaspopup") {
-    return "aria-haspopup";
-  }
-
-  if (name === "ariaCurrent") {
-    return "aria-current";
-  }
-
-  if (name === "ariaValuenow") {
-    return "aria-valuenow";
-  }
-
-  if (name === "ariaValuemin") {
-    return "aria-valuemin";
-  }
-
-  if (name === "ariaValuemax") {
-    return "aria-valuemax";
-  }
-
-  if (name === "ariaActivedescendant") {
-    return "aria-activedescendant";
-  }
-
-  if (name === "ariaAutocomplete") {
-    return "aria-autocomplete";
+  // Every ARIA attribute is "aria-" plus one lowercase word (aria-describedby,
+  // aria-haspopup, aria-activedescendant), so a camelCase prop maps by rule:
+  // ariaPressed → aria-pressed, ariaDescribedBy → aria-describedby. A table
+  // left every name it did not list to chance: the client happened to set it
+  // through the element's ARIA property but could not remove it, and the
+  // server wrote it as a non-existent `ariaPressed` attribute.
+  if (ARIA_PROP.test(name)) {
+    return "aria-" + name.slice(4).toLowerCase();
   }
 
   return name;

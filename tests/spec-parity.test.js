@@ -566,14 +566,38 @@ test("spec §9: `ref` is forwarded to the root like any other unknown prop — a
   assertEqual(refs.input.current?.tagName, "INPUT", "a field's ref is the control");
 });
 
-test("spec §8: an aria attribute outside the table is written under its own name, on any element", async () => {
+test("spec §8: an aria attribute is written from its camelCase prop or its own name, on any element", async () => {
   const container = mountPoint();
-  render(() => h("div", { id: "parity-aria", "aria-owns": "parity-list", ariaLabelledby: "parity-title" }), container);
+  render(
+    () => h("div", { id: "parity-aria", "aria-owns": "parity-list", ariaLabelledby: "parity-title", ariaRoledescription: "slide" }),
+    container,
+  );
   await flush();
 
   const node = container.querySelector("#parity-aria");
   assertEqual(node.getAttribute("aria-owns"), "parity-list", "the hyphenated key");
-  assertEqual(node.getAttribute("aria-labelledby"), "parity-title", "the camelCase alias");
+  assertEqual(node.getAttribute("aria-labelledby"), "parity-title", "a camelCase prop");
+  assertEqual(node.getAttribute("aria-roledescription"), "slide", "a camelCase prop no table ever listed");
+});
+
+test("spec §8: removing a camelCase aria prop removes its attribute", async () => {
+  let setPressed;
+  function Toggle() {
+    const [pressed, set] = useState(true);
+    setPressed = set;
+    return h("button", { id: "parity-pressed", ariaPressed: pressed ? "true" : undefined, ariaKeyshortcuts: pressed ? "P" : undefined }, "Bold");
+  }
+  const container = mountPoint();
+  render(Toggle, container);
+  await flush();
+
+  const node = container.querySelector("#parity-pressed");
+  assertEqual(node.getAttribute("aria-pressed"), "true", "precondition: set");
+  assertEqual(node.getAttribute("aria-keyshortcuts"), "P", "precondition: set");
+  setPressed(false);
+  await flush();
+  assertEqual(node.getAttribute("aria-pressed"), null, "aria-pressed removed");
+  assertEqual(node.getAttribute("aria-keyshortcuts"), null, "aria-keyshortcuts removed");
 });
 
 test("spec §6: useTranslation puts values in literally, once, and falls back to the key", async () => {

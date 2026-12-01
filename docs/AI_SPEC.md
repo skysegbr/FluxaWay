@@ -1084,20 +1084,9 @@ in a domain-componentized project.
 | `onInput` | `addEventListener('input', fn)` |
 | `onMouseDown` | `addEventListener('mousedown', fn)` |
 | `onKeyDown` | `addEventListener('keydown', fn)` |
-| `ariaLabel` | `aria-label` |
-| `ariaHidden` | `aria-hidden` |
-| `ariaExpanded` | `aria-expanded` |
-| `ariaLive` | `aria-live` |
-| `ariaControls` | `aria-controls` |
-| `ariaHaspopup` | `aria-haspopup` |
-| `ariaCurrent` | `aria-current` |
-| `ariaModal` | `aria-modal` |
-| `ariaSelected` | `aria-selected` |
-| `ariaLabelledby` | `aria-labelledby` |
-| `ariaDescribedby` | `aria-describedby` |
-| `ariaInvalid` | `aria-invalid` |
-| `ariaActivedescendant` | `aria-activedescendant` |
-| `ariaAutocomplete` | `aria-autocomplete` |
+| `aria` + `Name` (any) | `aria-` + `name` in lower case — see the rule below |
+| `ariaLabel`, `ariaPressed` | `aria-label`, `aria-pressed` |
+| `ariaDescribedby` / `ariaDescribedBy` | `aria-describedby` |
 | `ariaValuenow/min/max` | `aria-valuenow/min/max` |
 | `ref` | DOM ref (see §6 useRef) |
 | `key` | Reconciler key (not set on DOM) |
@@ -1106,6 +1095,14 @@ in a domain-componentized project.
 Any prop starting with `on` + uppercase letter is treated as an event listener.
 `eventName` is derived as `propName.slice(2).toLowerCase()` — so `onClick` → `click`,
 `onMouseDown` → `mousedown`, `onInput` → `input`.
+
+Any prop that is `aria` + an uppercase letter is an ARIA attribute, named by
+rule, not by a table: `"aria-" + propName.slice(4).toLowerCase()`. Every ARIA
+attribute is `aria-` plus one lowercase word, so `ariaPressed` → `aria-pressed`,
+`ariaChecked` → `aria-checked`, `ariaRoledescription` → `aria-roledescription`,
+and the capitalization inside the name does not matter (`ariaDescribedBy` and
+`ariaDescribedby` are both `aria-describedby`). The client and `renderToString`
+apply the same rule, and removing the prop removes the attribute.
 
 `aria*` props are reflected IDL string properties, not booleans — pass the
 literal string `"true"` / `"false"`, not a JS boolean:
@@ -1118,8 +1115,8 @@ h('span', { ariaHidden: true })                 // WRONG — sets aria-hidden=""
 ```
 
 The attribute name itself also works as a key, on any element (not only SVG):
-`h('div', { 'aria-owns': listId })` is set verbatim. Use that form for an
-`aria-*` attribute the table does not list; the string rule above applies to it too.
+`h('div', { 'aria-owns': listId })` is set verbatim — the same attribute as
+`ariaOwns`. Pick either form; the string rule above applies to both.
 
 Any other HTML attribute is written **exactly as HTML spells it** — lower-case,
 hyphens and all — and passed straight through: `inputmode: 'email'`,

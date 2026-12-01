@@ -35,6 +35,26 @@ test("renderToString: htmlFor and aria props map to their attribute names", () =
   assertEqual(html, '<label for="x" aria-hidden="true">L</label>');
 });
 
+test("renderToString: every camelCase aria prop maps to aria- plus its lowercase name", () => {
+  const html = renderToString(() =>
+    h("button", {
+      ariaPressed: "true",
+      ariaChecked: "mixed",
+      ariaDisabled: "false",
+      ariaKeyshortcuts: "Control+S",
+      ariaDescribedBy: "hint",
+      ariaLabel: "Save",
+      ariaHaspopup: "menu",
+      "aria-owns": "list",
+    }, "x"),
+  );
+  assertEqual(
+    html,
+    '<button aria-pressed="true" aria-checked="mixed" aria-disabled="false" aria-keyshortcuts="Control+S"'
+      + ' aria-describedby="hint" aria-label="Save" aria-haspopup="menu" aria-owns="list">x</button>',
+  );
+});
+
 test("renderToString: style object serializes to a CSS string (kebab + custom props)", () => {
   const html = renderToString(
     h("div", { style: { color: "red", marginTop: "4px", "--m-x": "2px" } }),

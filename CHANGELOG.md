@@ -26,6 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   list the user was about to pick from. A pointer click now opens the submenu,
   or keeps open the one hover opened; a second click closes it. Keyboard
   behavior and the hover-intent timers are unchanged.
+- **An `aria*` prop outside a fixed list of 18 had no reliable name.**
+  `renderToString` wrote `ariaPressed: "true"` as a non-existent
+  `ariaPressed="true"` attribute, so server HTML carried no `aria-pressed`
+  until hydration; the client set it only because the browser happened to
+  have an `ariaPressed` property, and setting the prop back to `undefined`
+  left `aria-pressed` on the element for good. Every `aria` + `Name` prop now
+  maps by rule to `aria-` + its lowercase name, on the client and on the
+  server: `ariaPressed`, `ariaChecked`, `ariaDisabled`, `ariaRoledescription`,
+  and both `ariaDescribedby` and `ariaDescribedBy`. The spec said three
+  different things about it (a table, "use the hyphenated key outside the
+  table", and "`aria*`→`aria-*`"); §8 now states the rule.
 
 ### Added
 - `FullCodeEditor` `docKey`: the identity of the document. Changing it loads
