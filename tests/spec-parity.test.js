@@ -249,7 +249,7 @@ test("Menu: Enter/Space on a parent item opens its submenu and moves focus in", 
   );
 });
 
-test("Menu: a pointer click on a parent item still toggles its submenu", async () => {
+test("Menu: a pointer click opens a parent's submenu, keeps one hover opened, and a second click closes it", async () => {
   const container = mountPoint();
   render(menuWithSubmenu, container);
   await flush();
@@ -262,11 +262,22 @@ test("Menu: a pointer click on a parent item still toggles its submenu", async (
 
   pointerClick();
   await flush();
-  assertEqual(parent.getAttribute("aria-expanded"), "true");
+  assertEqual(parent.getAttribute("aria-expanded"), "true", "a click opens it");
 
   pointerClick();
   await flush();
-  assertEqual(parent.getAttribute("aria-expanded"), "false");
+  assertEqual(parent.getAttribute("aria-expanded"), "false", "a second click closes it");
+
+  // A mouse hovers before it clicks, and hover opens the submenu at once.
+  parent.parentElement.dispatchEvent(new MouseEvent("mouseenter"));
+  await flush();
+  assertEqual(parent.getAttribute("aria-expanded"), "true", "precondition: hover opened it");
+  pointerClick();
+  await flush();
+  assertEqual(parent.getAttribute("aria-expanded"), "true", "the click after the hover keeps it open");
+  pointerClick();
+  await flush();
+  assertEqual(parent.getAttribute("aria-expanded"), "false", "the next click closes it");
 });
 
 // ── Split stylesheets ───────────────────────────────────────────────────────

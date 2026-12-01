@@ -8,6 +8,7 @@ import { h, render, useEffect, useForm, useRef, useState } from "../dist/fluxawa
 import { Button } from "../dist/fluxaway-components-core.js";
 import { Checkbox, TextField, Textarea } from "../dist/fluxaway-components-forms.js";
 import { Navbar } from "../dist/fluxaway-components-nav.js";
+import { Menu } from "../dist/fluxaway-components-overlay.js";
 
 window.__submits = 0;
 window.__sends = 0;
@@ -114,6 +115,24 @@ function App() {
     // A grid item is never narrower than its content: a bar that could not wrap
     // would push this column out to the width of its links.
     h("section", { id: "s-navbar-column" }, h(Navbar, { items: manyNavItems })),
+    // A mouse hovers a parent item before it clicks it, and hover opens the
+    // submenu: the click that follows must not close it again.
+    h(
+      "section",
+      { id: "s-menu" },
+      h(Menu, {
+        trigger: h(Button, { id: "t-menu-trigger" }, "Add track"),
+        items: [
+          {
+            label: "Instruments",
+            children: [
+              { label: "Synth", onClick() {} },
+              { label: "Drums", onClick() {} },
+            ],
+          },
+        ],
+      }),
+    ),
   );
 }
 

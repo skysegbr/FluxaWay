@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   handler was captured when CodeMirror was created, so a parent that passed a
   new `onChange` (one that reads current state) kept getting the old one. It
   now calls the latest.
+- **A mouse click on a `Menu` parent item closed the submenu it meant to
+  open.** Hover opens a parent's submenu at once, and a mouse always hovers an
+  item before it clicks it, so the click — which toggled — always closed the
+  list the user was about to pick from. A pointer click now opens the submenu,
+  or keeps open the one hover opened; a second click closes it. Keyboard
+  behavior and the hover-intent timers are unchanged.
 
 ### Added
 - `FullCodeEditor` `docKey`: the identity of the document. Changing it loads

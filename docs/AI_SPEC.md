@@ -2262,9 +2262,10 @@ h(Menu, {
 // a11y: same base interaction as Dropdown (initial focus, arrow-key nav,
 // Tab/Escape close everything). Additionally: hovering an item with
 // `children` opens its submenu; ArrowRight, Enter or Space on it opens the
-// submenu and focuses its first item; a pointer click toggles it. ArrowLeft
-// closes that submenu and returns focus to the parent item. Only one submenu
-// per level is open at a time.
+// submenu and focuses its first item. A pointer click opens it, or keeps open
+// the submenu hover already opened (a mouse always hovers before it clicks);
+// a second click closes it. ArrowLeft closes that submenu and returns focus to
+// the parent item. Only one submenu per level is open at a time.
 
 // Tooltip
 h(Tooltip, { content: 'Click to save' },
