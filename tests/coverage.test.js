@@ -1070,6 +1070,45 @@ test("Slider: renders a native range input wired to min/max/step/value and shows
 
   assertEqual(received, 65);
   assertEqual(container.querySelector(".m-slider-value").textContent, "65");
+  assertEqual(input.getAttribute("aria-valuetext"), null, "no formatValue: the native value is what is announced");
+});
+
+test("Slider / RangeSlider: formatValue feeds the readout and aria-valuetext", async () => {
+  const container = mountPoint();
+  // A log frequency scale on a 0–1000 position, the case that needs it most.
+  const hz = (position) => Math.round(40 * Math.pow(16000 / 40, position / 1000));
+  const formatFrequency = (position) => {
+    const value = hz(position);
+    return value >= 1000 ? `${(value / 1000).toFixed(1)} kHz` : `${value} Hz`;
+  };
+  let setPosition;
+
+  function Widget() {
+    const [position, set] = useState(500);
+    setPosition = set;
+    return h("div", null,
+      h(Slider, { id: "fmt-cutoff", label: "Cutoff", min: 0, max: 1000, value: position, showValue: true, formatValue: formatFrequency }),
+      h(RangeSlider, { id: "fmt-band", label: "Band", min: 0, max: 100, value: [20, 80], showValue: true, formatValue: (v) => `${v} %` }),
+    );
+  }
+  render(Widget, container);
+  await flush();
+
+  const input = container.querySelector("#fmt-cutoff");
+  const readout = container.querySelector("#fmt-cutoff").closest(".m-slider").querySelector(".m-slider-value");
+  assertEqual(input.value, "500", "the input keeps the raw position");
+  assertEqual(readout.textContent, "800 Hz", "readout");
+  assertEqual(input.getAttribute("aria-valuetext"), "800 Hz", "announced as the readout");
+
+  setPosition(1000);
+  await flush();
+  assertEqual(readout.textContent, "16.0 kHz", "readout follows the value");
+  assertEqual(input.getAttribute("aria-valuetext"), "16.0 kHz", "aria-valuetext follows the value");
+
+  const [lower, upper] = container.querySelectorAll(".m-slider-range .m-slider-input");
+  assertEqual(lower.getAttribute("aria-valuetext"), "20 %", "lower thumb");
+  assertEqual(upper.getAttribute("aria-valuetext"), "80 %", "upper thumb");
+  assertEqual(container.querySelector(".m-slider-range .m-slider-value").textContent, "20 % – 80 %", "range readout");
 });
 
 // ── RangeSlider ───────────────────────────────────────────────────────────

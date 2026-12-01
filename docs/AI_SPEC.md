@@ -1885,6 +1885,18 @@ h(Slider, {
   showValue: true,   // shows the current numeric value next to the track
 })
 
+// formatValue(value) → string: units, or a non-linear scale mapped onto the
+// track. The same text is shown AND announced (aria-valuetext) — without it a
+// screen reader reads the raw position ("500").
+h(Slider, {
+  label: 'Cutoff',
+  min: 0, max: 1000,                        // position on the track
+  value: position,
+  onInput: (e) => setPosition(Number(e.target.value)),
+  showValue: true,
+  formatValue: (p) => `${Math.round(40 * 400 ** (p / 1000))} Hz`,  // log 40 Hz–16 kHz
+})
+
 // RangeSlider — dual-thumb range, value/onChange use a [lower, upper] tuple
 h(RangeSlider, {
   label: 'Price range',
@@ -1892,6 +1904,7 @@ h(RangeSlider, {
   value: [priceMin, priceMax],
   onChange: ([lo, hi]) => { setPriceMin(lo); setPriceMax(hi); },
   showValue: true,
+  formatValue: (v) => `$${v}`,              // each thumb's readout and aria-valuetext
 })
 // Each thumb clamps against the other (lower can never cross upper) and has
 // its own aria-label ("Minimum"/"Maximum" by default, override with

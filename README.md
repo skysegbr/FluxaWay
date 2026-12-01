@@ -1105,10 +1105,10 @@ version of FluxaWay.
 | `Progress` | `value`, `max`, `label` |
 | `Radio` | `id`, `label`, `checked`, `onChange` — single option, same anatomy as `Checkbox` |
 | `RadioGroup` | `id`, `label`, `options`, `value`, `onChange`, `inline` — native radios sharing a `name`, one controlled value for the group |
-| `RangeSlider` | `label`, `min`/`max`/`step`, `value` (`[lower, upper]`), `onChange`, `showValue`, `minLabel`/`maxLabel` — dual-thumb range; each thumb clamps against the other |
+| `RangeSlider` | `label`, `min`/`max`/`step`, `value` (`[lower, upper]`), `onChange`, `showValue`, `formatValue`, `minLabel`/`maxLabel` — dual-thumb range; each thumb clamps against the other |
 | `Select` | `id`, `label`, `options`, `value`, `onChange` |
 | `Skeleton` | `variant` (rect · text · circle), `width`, `height`, `lines` — aria-hidden loading placeholder |
-| `Slider` | `label`, `min`/`max`/`step`, `value`, `onInput`, `showValue` — wraps a native `<input type="range">` |
+| `Slider` | `label`, `min`/`max`/`step`, `value`, `onInput`, `showValue`, `formatValue` (readout + `aria-valuetext`) — wraps a native `<input type="range">` |
 | `Spinner` | `label` |
 | `Stat` | `value`, `label`, `icon`, `delta` (colors by leading sign), `help` — KPI tile |
 | `StatGrid` | children — auto-fit grid wrapper for `Stat` tiles |

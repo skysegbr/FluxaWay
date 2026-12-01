@@ -516,6 +516,11 @@ export function CodeEditor({
 // support — arrow keys/Home/End/PageUp/PageDown all work without extra
 // code) plus FormField's label/help/error chrome and an optional live
 // value readout.
+//
+// `formatValue(value) → string` turns the raw value into what a person reads
+// ("124 BPM", "−6 dB", "2.4 kHz" for a log scale mapped onto 0–1000). It feeds
+// the visible readout and `aria-valuetext`, so a screen reader announces the
+// same text instead of the raw position.
 
 export function Slider({
   id,
@@ -525,6 +530,7 @@ export function Slider({
   required = false,
   requiredLabel,
   showValue = false,
+  formatValue,
   min = 0,
   max = 100,
   step = 1,
@@ -536,6 +542,7 @@ export function Slider({
   id = useFieldId(id);
   const helpId = help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const text = formatValue ? formatValue(value) : String(value);
 
   return h(
     FormField,
@@ -555,8 +562,9 @@ export function Slider({
         className: joinClasses("m-slider-input", inputClassName),
         ariaInvalid: error ? "true" : undefined,
         ariaDescribedby: joinClasses(helpId, errorId) || undefined,
+        ...(formatValue && { ariaValuetext: text }),
       }),
-      showValue && h("output", { className: "m-slider-value", htmlFor: id }, String(value)),
+      showValue && h("output", { className: "m-slider-value", htmlFor: id }, text),
     ),
   );
 }
@@ -574,6 +582,7 @@ export function RangeSlider({
   required = false,
   requiredLabel,
   showValue = false,
+  formatValue,
   min = 0,
   max = 100,
   step = 1,
@@ -587,6 +596,9 @@ export function RangeSlider({
 } = {}) {
   id = useFieldId(id);
   const [lower, upper] = value;
+  const format = formatValue ?? String;
+  const lowerText = format(lower);
+  const upperText = format(upper);
   const helpId = help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = joinClasses(helpId, errorId) || undefined;
@@ -611,6 +623,7 @@ export function RangeSlider({
           ariaLabel: minLabel,
           ariaInvalid: error ? "true" : undefined,
           ariaDescribedby: describedBy,
+          ...(formatValue && { ariaValuetext: lowerText }),
           className: joinClasses("m-slider-input", inputClassName),
           onInput: (e) => onChange?.([Math.min(Number(e.target.value), upper), upper]),
         }),
@@ -624,11 +637,12 @@ export function RangeSlider({
           ariaLabel: maxLabel,
           ariaInvalid: error ? "true" : undefined,
           ariaDescribedby: describedBy,
+          ...(formatValue && { ariaValuetext: upperText }),
           className: joinClasses("m-slider-input", inputClassName),
           onInput: (e) => onChange?.([lower, Math.max(Number(e.target.value), lower)]),
         }),
       ),
-      showValue && h("output", { className: "m-slider-value" }, `${lower} – ${upper}`),
+      showValue && h("output", { className: "m-slider-value" }, `${lowerText} – ${upperText}`),
     ),
   );
 }

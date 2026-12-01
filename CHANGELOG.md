@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `Slider` and `RangeSlider` `formatValue(value) → string`. It feeds the
+  `showValue` readout **and** `aria-valuetext`, so units ("124 BPM", "−6 dB")
+  and non-linear scales mapped onto the track (a log 40 Hz–16 kHz frequency on
+  a 0–1000 position) are shown and announced as text; before, the readout was
+  the raw number and a screen reader announced the raw position.
+
 ## [0.26.3] - 2026-12-01
 
 ### Fixed

@@ -663,8 +663,10 @@ export declare function Slider(props?: {
   required?: boolean;
   /** What a screen reader says for the required asterisk. Default `"required"`; `""` hides it from readers (use when the control carries a native `required`). */
   requiredLabel?: string;
-  /** Shows the current numeric value next to the track. */
+  /** Shows the current value next to the track (through `formatValue` when given). */
   showValue?: boolean;
+  /** Turns the value into what a person reads ("124 BPM", "−6 dB"). Feeds the readout and `aria-valuetext`. */
+  formatValue?: (value: number) => string;
   min?: number;
   max?: number;
   step?: number;
@@ -682,6 +684,8 @@ export declare function RangeSlider(props?: {
   /** What a screen reader says for the required asterisk. Default `"required"`; `""` hides it from readers (use when the control carries a native `required`). */
   requiredLabel?: string;
   showValue?: boolean;
+  /** Turns each thumb's value into what a person reads. Feeds the readout and each thumb's `aria-valuetext`. */
+  formatValue?: (value: number) => string;
   min?: number;
   max?: number;
   step?: number;
