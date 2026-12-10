@@ -846,7 +846,17 @@ export function ZoomStage({
     if (!hashNav) return;
     const id = seq[curIndex]?.id;
     if (id && decodeURIComponent(location.hash.replace(/^#/, "")) !== id) {
-      history.replaceState(null, "", `#${encodeURIComponent(id)}`);
+      // Build the URL from location.href. A bare "#id" resolves against the
+      // base URL: a <base href> moves the page to another path, and an
+      // about:srcdoc frame (sandboxed embeds) inherits its host's URL, which
+      // replaceState refuses with a SecurityError.
+      const url = new URL(location.href);
+      url.hash = encodeURIComponent(id);
+      try {
+        history.replaceState(null, "", url.href);
+      } catch {
+        // An embedding may refuse any URL rewrite; deep-linking is optional.
+      }
     }
   }, [hashNav, curIndex]);
 

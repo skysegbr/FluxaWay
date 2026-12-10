@@ -716,6 +716,117 @@ test("ZoomStage: hashNav syncs the URL hash both ways", async () => {
   location.hash = "";
 });
 
+async function waitFor(condition, what, ms = 3000) {
+  const deadline = performance.now() + ms;
+  while (!condition()) {
+    if (performance.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(10);
+  }
+}
+
+// An about:srcdoc document inherits its host's base URL, so a bare "#id"
+// resolved against document.baseURI names the host page and replaceState
+// throws SecurityError. Embeds built this way (Claude artifacts among them)
+// hit it on every slide change. The core catches and logs an effect's error,
+// so the test watches console.error inside the frame.
+test("ZoomStage: hashNav writes the hash inside an about:srcdoc iframe", async () => {
+  const core = new URL("../dist/fluxaway.js", import.meta.url).href;
+  const zoom = new URL("../dist/fluxaway-zoom.js", import.meta.url).href;
+  const frames = ZOOM_FRAMES.map(({ id, x, y, w, h: height }) => ({ id, x, y, w, h: height }));
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "width:400px;height:300px;border:0";
+  iframe.srcdoc = `<!doctype html><body style="margin:0"><div id="app"></div>
+<script>
+  window.__errors = [];
+  const original = console.error;
+  console.error = (...args) => { window.__errors.push(args.map(String).join(" ")); original(...args); };
+  addEventListener("error", (event) => window.__errors.push(String(event.message)));
+</script>
+<script type="module">
+  import { h, render } from ${JSON.stringify(core)};
+  import { ZoomStage } from ${JSON.stringify(zoom)};
+  window.__controller = { current: null };
+  const frames = ${JSON.stringify(frames)}.map((f) => ({ ...f, content: h("p", null, f.id) }));
+  render(() => h(ZoomStage, {
+    frames, padding: 0, hashNav: true, style: "width:400px;height:300px",
+    controllerRef: window.__controller,
+  }), document.getElementById("app"));
+</script></body>`;
+  document.body.appendChild(iframe);
+  try {
+    await waitFor(() => iframe.contentWindow?.__controller?.current, "the ZoomStage inside the iframe");
+    const child = iframe.contentWindow;
+    await waitFor(() => child.location.hash === "#intro" || child.__errors.length, "the hash write on mount");
+    assertEqual(child.__errors.join(" | "), "", "expected no error from the hash write on mount");
+    assertEqual(child.location.href, "about:srcdoc#intro", "expected the fragment on the frame's own URL");
+
+    child.__controller.current.goTo("detail", { animate: false });
+    await waitFor(() => child.location.hash === "#detail" || child.__errors.length, "the hash write");
+    assertEqual(child.__errors.join(" | "), "", "expected no error from the hash write");
+    assertEqual(child.location.href, "about:srcdoc#detail", "expected the fragment on the frame's own URL");
+
+    child.location.hash = "#overview";
+    await waitFor(
+      () => child.document.querySelector(".m-zoom-frame-active")?.textContent === "overview",
+      "a hash change to navigate the stage",
+    );
+    assertEqual(child.__errors.join(" | "), "", "expected no error after the hash change");
+  } finally {
+    iframe.remove();
+  }
+});
+
+// A bare "#id" also follows a <base href>: the URL moved to the base's path on
+// the first slide change, so a reload opened another page.
+test("ZoomStage: hashNav keeps the page path when the document has a <base href>", async () => {
+  const original = location.href;
+  const base = document.createElement("base");
+  base.href = new URL("./zoom-base-elsewhere/", location.href).href;
+  document.head.prepend(base);
+  try {
+    const container = mountPoint();
+    const controllerRef = { current: null };
+    render(zoomApp({ hashNav: true, controllerRef }), container);
+    await flush();
+
+    controllerRef.current.goTo("detail", { animate: false });
+    await flush();
+    assertEqual(location.href.split("#")[0], original.split("#")[0], "expected the path and query to stay put");
+    assertEqual(decodeURIComponent(location.hash), "#detail", "expected the frame id in the hash");
+  } finally {
+    base.remove();
+    history.replaceState(null, "", original);
+  }
+});
+
+// Some embeddings refuse every URL rewrite. Deep-linking is optional there:
+// navigation must still work and the console must stay quiet.
+test("ZoomStage: hashNav degrades quietly when the URL cannot be rewritten", async () => {
+  const replaceState = History.prototype.replaceState;
+  const consoleError = console.error;
+  const logged = [];
+  try {
+    location.hash = "";
+    History.prototype.replaceState = () => {
+      throw new DOMException("refused", "SecurityError");
+    };
+    console.error = (...args) => logged.push(args.map(String).join(" "));
+    const container = mountPoint();
+    const controllerRef = { current: null };
+    render(zoomApp({ hashNav: true, controllerRef }), container);
+    await flush();
+
+    controllerRef.current.goTo("detail", { animate: false });
+    await flush();
+    assertEqual(container.querySelector(".m-zoom-frame-active").textContent, "detail", "expected navigation to still work");
+    assertEqual(logged.join(" | "), "", "expected no error logged");
+  } finally {
+    History.prototype.replaceState = replaceState;
+    console.error = consoleError;
+    location.hash = "";
+  }
+});
+
 test("ZoomStage: controllerRef zoomIn/zoomOut zoom the camera", async () => {
   const container = mountPoint();
   const controllerRef = { current: null };
