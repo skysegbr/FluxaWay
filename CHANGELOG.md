@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **`ZoomStage` `hashNav` threw inside an `about:srcdoc` iframe.** It wrote the
+  hash with `history.replaceState(null, "", "#id")`, and a bare `#id` resolves
+  against the document's *base* URL. A srcdoc frame inherits that from its
+  host, so the URL named the host page and every engine refused it with a
+  `SecurityError`, logged as "FluxaWay: an effect threw." on mount and on
+  every slide change (found in a page rendered as a Claude artifact, which is
+  served that way). Navigation kept working; the hash did not. The same
+  resolution also followed a `<base href>`: the first slide change moved the
+  URL to the base's path, so a reload opened another page. The hash is now set
+  on a copy of `location.href`, which works in srcdoc frames, sandboxed ones
+  included, on chromium, firefox and webkit, and keeps the path. An embedding
+  that refuses every URL rewrite now loses only the deep link, without a
+  console error.
+
 ## [0.27.0] - 2026-12-01
 
 ### Added
